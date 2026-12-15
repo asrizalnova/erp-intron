@@ -39,7 +39,7 @@ return new class extends Migration
 
         // Pengajuan pembelian: Diajukan -> Disetujui/Ditolak -> Dibeli -> Diterima (stok bertambah).
         Schema::table('ga_pengajuan_inventaris', function (Blueprint $t) {
-            $t->unsignedInteger('barang_id')->nullable()->change(); // boleh barang baru yang belum ada di daftar
+            $t->unsignedBigInteger('barang_id')->nullable()->change(); // boleh barang baru yang belum ada di daftar
             $t->string('satuan', 50)->nullable()->after('jumlah');
             $t->decimal('estimasi_harga', 15, 2)->nullable()->after('satuan');
             $t->string('peminta', 150)->nullable()->after('estimasi_harga');
@@ -58,13 +58,13 @@ return new class extends Migration
         if (! Schema::hasTable('ga_mutasi_stok')) {
             Schema::create('ga_mutasi_stok', function (Blueprint $t) {
                 $t->id();
-                $t->unsignedInteger('barang_id');
+                $t->unsignedBigInteger('barang_id');
                 $t->date('tanggal');
                 $t->string('jenis', 10); // Masuk / Keluar
                 $t->integer('jumlah');
                 $t->integer('stok_sesudah');
                 $t->text('keterangan')->nullable();
-                $t->unsignedInteger('pengajuan_id')->nullable();
+                $t->unsignedBigInteger('pengajuan_id')->nullable();
                 $t->string('dicatat_oleh', 150)->nullable();
                 $t->timestamps();
                 $t->index(['barang_id', 'tanggal']);

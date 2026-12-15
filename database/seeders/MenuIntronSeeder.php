@@ -465,10 +465,10 @@ class MenuIntronSeeder extends Seeder
                 'sort_order' => 90,
                 'children' => [
                     [
-                        'name' => 'Beranda GA',
+                        'name' => 'Dashboard',
                         'slug' => 'ga',
-                        'route' => null,
-                        'icon' => 'briefcase',
+                        'route' => 'ga.dashboard',
+                        'icon' => 'dashboard',
                         'sort_order' => 1,
                     ],
                     [

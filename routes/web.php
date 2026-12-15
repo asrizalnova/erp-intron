@@ -438,6 +438,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // ----- General Affairs --------------------------------------------
     Route::prefix('ga')->name('ga.')->group(function () {
+        Route::get('dashboard', \App\Http\Controllers\GA\GaDashboardController::class)->middleware('permission:ga,view')->name('dashboard');
 
         // Master area
         Route::prefix('area')->name('area.')->controller(GaAreaController::class)->group(function () {

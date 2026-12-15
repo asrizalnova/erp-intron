@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Menyiapkan tabel `users` untuk menampung 12 akun staf dari portal Apps Script.
+ * Menyiapkan tabel `system_users` untuk menampung 12 akun staf dari portal Apps Script.
  *
  * Dua hal yang perlu diubah dari skema users yang sekarang:
  *
@@ -29,15 +29,17 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    private const TABEL = 'system_users';
+
     public function up(): void
     {
         // Lepas unique email lebih dulu, sebelum kolomnya diubah.
-        $this->dropIndexJikaAda('users', 'users_email_unique');
+        $this->dropUniqueIndexKolom(self::TABEL, 'email');
 
-        DB::statement('ALTER TABLE `users` MODIFY `email` VARCHAR(150) NULL');
+        DB::statement('ALTER TABLE `system_users` MODIFY `email` VARCHAR(150) NULL');
 
-        Schema::table('system_users', function (Blueprint $t) {
-            if (! Schema::hasColumn('users', 'atasan_id')) {
+        Schema::table(self::TABEL, function (Blueprint $t) {
+            if (! Schema::hasColumn(self::TABEL, 'atasan_id')) {
                 $t->foreignId('atasan_id')
                     ->nullable()
                     ->after('division_id')
@@ -45,7 +47,7 @@ return new class extends Migration
                     ->nullOnDelete();
             }
 
-            if (! Schema::hasColumn('users', 'jabatan_id')) {
+            if (! Schema::hasColumn(self::TABEL, 'jabatan_id')) {
                 $t->unsignedBigInteger('jabatan_id')
                     ->nullable()
                     ->after('atasan_id');
@@ -53,13 +55,13 @@ return new class extends Migration
                 $t->foreign('jabatan_id')->references('id')->on('hr_master_jabatan')->nullOnDelete();
             }
 
-            if (! Schema::hasColumn('users', 'staff_code')) {
+            if (! Schema::hasColumn(self::TABEL, 'staff_code')) {
                 // Tiga huruf inisial staf untuk nomor dokumen,
                 // contoh RFA-HR-ASH/11/26/0004. Lihat Penomoran.gs.
                 $t->string('staff_code', 10)->nullable()->after('employee_number');
             }
 
-            if (! Schema::hasColumn('users', 'legacy_password_hash')) {
+            if (! Schema::hasColumn(self::TABEL, 'legacy_password_hash')) {
                 $t->char('legacy_password_hash', 64)->nullable();
                 $t->char('legacy_password_salt', 32)->nullable();
             }
@@ -68,7 +70,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('system_users', function (Blueprint $t) {
+        Schema::table(self::TABEL, function (Blueprint $t) {
             $t->dropForeign(['jabatan_id']);
             $t->dropForeign(['atasan_id']);
             $t->dropColumn([
@@ -79,24 +81,32 @@ return new class extends Migration
 
         // Email dikembalikan wajib + unique. Hanya berhasil kalau data yang
         // melanggar sudah dibersihkan lebih dulu, dan itu memang disengaja.
-        DB::statement('ALTER TABLE `users` MODIFY `email` VARCHAR(150) NOT NULL');
+        DB::statement('ALTER TABLE `system_users` MODIFY `email` VARCHAR(150) NOT NULL');
 
-        Schema::table('system_users', function (Blueprint $t) {
+        Schema::table(self::TABEL, function (Blueprint $t) {
             $t->unique('email');
         });
     }
 
-    private function dropIndexJikaAda(string $tabel, string $index): void
+    /**
+     * Melepas semua index unique (selain PRIMARY) yang memuat kolom tertentu,
+     * apa pun nama indexnya. Aman dipanggil walau index-nya tidak ada.
+     */
+    private function dropUniqueIndexKolom(string $tabel, string $kolom): void
     {
-        $ada = DB::selectOne(
-            'SELECT 1 AS ada FROM information_schema.statistics
-             WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?
-             LIMIT 1',
-            [$tabel, $index],
+        $daftar = DB::select(
+            'SELECT DISTINCT index_name AS nama
+             FROM information_schema.statistics
+             WHERE table_schema = DATABASE()
+               AND table_name = ?
+               AND column_name = ?
+               AND non_unique = 0
+               AND index_name <> ?',
+            [$tabel, $kolom, 'PRIMARY'],
         );
 
-        if ($ada) {
-            DB::statement("ALTER TABLE `{$tabel}` DROP INDEX `{$index}`");
+        foreach ($daftar as $baris) {
+            DB::statement("ALTER TABLE `{$tabel}` DROP INDEX `{$baris->nama}`");
         }
     }
 };

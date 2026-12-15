@@ -28,7 +28,7 @@ return new class extends Migration
             $t->renameColumn('tanggal_pemeliharaan', 'tanggal_lapor');
         });
         Schema::table('ga_pemeliharaan_fasilitas', function (Blueprint $t) {
-            $t->unsignedInteger('aset_id')->nullable()->after('area_id');
+            $t->unsignedBigInteger('aset_id')->nullable()->after('area_id');
             $t->string('prioritas', 20)->default('Sedang')->after('deskripsi');
             $t->string('pelapor', 150)->nullable()->after('prioritas');
             $t->string('status', 20)->default('Dilaporkan')->change();

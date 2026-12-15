@@ -29,6 +29,7 @@ class LandingPageService
         'FIN' => 'finance-dashboard',
         'HRD' => 'hr-dashboard',
         'AKD' => 'akademik-dashboard',
+        'GA' => 'ga',
     ];
 
     public function __construct(
