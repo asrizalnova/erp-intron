@@ -6,7 +6,7 @@
      * Daftar batang horizontal (besaran), satu warna.
      * items: [{ label, jumlah }]
      */
-    let { items = [], color = '#e60012', emptyText = 'Belum ada data untuk ditampilkan.', format = (v) => v } = $props();
+    let { items = [], color = '#e5484d', emptyText = 'Belum ada data untuk ditampilkan.', format = (v) => v } = $props();
 
     const max = $derived(Math.max(1, ...items.map((item) => item.jumlah)));
     const total = $derived(items.reduce((sum, item) => sum + item.jumlah, 0));

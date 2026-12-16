@@ -29,7 +29,7 @@ createInertiaApp({
     },
 
     progress: {
-        color: '#e60012',
+        color: '#e5484d',
         showSpinner: false,
     },
 });
