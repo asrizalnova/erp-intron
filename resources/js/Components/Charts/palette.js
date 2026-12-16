@@ -15,7 +15,7 @@ export const SERIES = [
 ];
 
 /** Warna netral untuk "Belum diisi" / sisa yang digabung. */
-export const NEUTRAL = '#94a3b8';
+export const NEUTRAL = '#a3a3a3';
 
 export const colorAt = (index, label = '') =>
     label === 'Belum diisi' || label === 'Lainnya (gabungan)' ? NEUTRAL : SERIES[index % SERIES.length];

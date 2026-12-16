@@ -8,7 +8,7 @@
      */
     let {
         items = [],
-        barColor = '#2a78d6',
+        barColor = '#e60012',
         lineColor = '#eb6834',
         barKey = 'jumlah',
         lineKey = 'lulus',

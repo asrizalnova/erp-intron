@@ -40,10 +40,10 @@
     <title>{t('Masuk')} - ERP Intron</title>
 </svelte:head>
 
-<div class="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-sidebar-900 via-brand-950 to-brand-800">
+<div class="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-sidebar-900 via-sidebar-900 to-brand-900">
     <!-- Ornamen latar -->
     <div class="pointer-events-none absolute -top-32 -left-32 h-[28rem] w-[28rem] rounded-full bg-brand-500/25 blur-3xl"></div>
-    <div class="pointer-events-none absolute -right-24 -bottom-40 h-[30rem] w-[30rem] rounded-full bg-sky-400/15 blur-3xl"></div>
+    <div class="pointer-events-none absolute -right-24 -bottom-40 h-[30rem] w-[30rem] rounded-full bg-brand-700/20 blur-3xl"></div>
     <div
         class="pointer-events-none absolute inset-0 opacity-[0.07]"
         style="background-image: radial-gradient(circle, #fff 1px, transparent 1px); background-size: 24px 24px;"

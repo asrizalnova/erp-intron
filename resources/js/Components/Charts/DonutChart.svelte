@@ -53,7 +53,7 @@
 {#if total === 0}
     <div class="flex items-center gap-6">
         <svg width={SIZE} height={SIZE} viewBox="0 0 {SIZE} {SIZE}" class="shrink-0" aria-hidden="true">
-            <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="#e2e8f0" stroke-width={STROKE} />
+            <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="#e5e5e5" stroke-width={STROKE} />
         </svg>
         <p class="text-sm text-slate-500">{t(emptyText)}</p>
     </div>
@@ -62,7 +62,7 @@
         <div class="relative shrink-0">
             <svg width={SIZE} height={SIZE} viewBox="0 0 {SIZE} {SIZE}" role="img" aria-label={t('Grafik donat')}>
                 <g transform="rotate(-90 {SIZE / 2} {SIZE / 2})">
-                    <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="#f1f5f9" stroke-width={STROKE} />
+                    <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="#f5f5f5" stroke-width={STROKE} />
                     {#each segments as seg (seg.label)}
                         {#if seg.dash > 0}
                             <!-- svelte-ignore a11y_no_static_element_interactions -->
