@@ -462,7 +462,7 @@ class MenuIntronSeeder extends Seeder
                 'slug' => 'ga-grup',
                 'route' => null,
                 'icon' => 'briefcase',
-                'sort_order' => 90,
+                'sort_order' => 65, // grup divisi di atas grup bersama (KPI, RFA & LPJ)
                 'children' => [
                     [
                         'name' => 'Dashboard',
