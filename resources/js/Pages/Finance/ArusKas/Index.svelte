@@ -291,8 +291,8 @@
         </InputGroup>
 
         <div class="grid gap-4 sm:grid-cols-2">
-            <InputGroup label="Jumlah (Rp)" error={errors.jumlah} hint={form.jumlah ? rupiah(form.jumlah) : null} required>
-                <TextInput type="number" value={form.jumlah} oninput={(v) => (form.jumlah = v)} invalid={Boolean(errors.jumlah)} />
+            <InputGroup label="Jumlah (Rp)" error={errors.jumlah} required>
+                <TextInput type="rupiah" value={form.jumlah} oninput={(v) => (form.jumlah = v)} invalid={Boolean(errors.jumlah)} />
             </InputGroup>
             <InputGroup label="Metode" error={errors.metode} required>
                 <SelectInput value={form.metode} options={(opsi.metode ?? []).map((m) => ({ value: m, label: m }))} onchange={(v) => (form.metode = v)} />

@@ -41,6 +41,7 @@ class ResumeController extends Controller
         $hanyaSelesai = $request->boolean('hanya_selesai');
 
         $evaluasi = KpiEvaluasi::query()
+            ->tampil()
             ->with(['skor' => fn ($q) => $q->orderBy('id')])
             ->when($periode, fn ($q, $v) => $q->where('periode', $v))
             ->when($jabatan, fn ($q, $v) => $q->where('jabatan', $v))
@@ -75,7 +76,17 @@ class ResumeController extends Controller
         // semu dan membuat angka di layar salah dibaca sebagai hasil.
         $final = $baris->where('selesai', true);
 
+        // Direktur & Manajer: satu menu "Resume KPI" berisi Penilaian (KPI staf
+        // yang perlu dinilai), Daftar Evaluasi, dan Resume. Mereka tidak punya
+        // menu KPI Saya maupun Evaluasi KPI.
+        $gabung = in_array($request->user()?->role?->slug, ['direktur', 'manajer'], true);
+
         return Inertia::render('Kpi/Resume/Index', [
+            'gabung' => $gabung,
+            'tab' => $request->string('tab')->value() ?: 'penilaian',
+            'penilaian' => $gabung ? app(KpiSayaController::class)->data($request) : null,
+            'daftarEvaluasi' => $gabung ? app(EvaluasiController::class)->data($request) : null,
+
             'baris' => $baris->values(),
 
             'ringkasan' => [

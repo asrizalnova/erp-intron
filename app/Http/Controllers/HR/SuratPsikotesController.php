@@ -8,10 +8,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Karyawan;
 use App\Models\Lead;
 use App\Models\PenomoranLog;
+use App\Models\SuratHasilPsikotes;
 use App\Models\Psikotes;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\PenomoranService;
+use App\Services\CalonSiswaNotifier;
+use App\Services\SuratBiayaOtomatis;
 use App\Support\PsikotesOption;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -34,6 +37,8 @@ class SuratPsikotesController extends Controller
     public function __construct(
         private readonly PenomoranService $penomoran,
         private readonly ActivityLogger $logger,
+        private readonly CalonSiswaNotifier $notifier,
+        private readonly SuratBiayaOtomatis $suratBiaya,
     ) {}
 
     /**
@@ -89,9 +94,26 @@ class SuratPsikotesController extends Controller
 
         abort_if($peserta->isEmpty(), 422, __('Tidak ada calon siswa di batch ini untuk dimasukkan ke surat.'));
 
-        $nomor = filled($data['nomor'] ?? null)
+        $manual = filled($data['nomor'] ?? null);
+        $lama = $manual ? null : $this->nomorLama($jenis, $data);
+        $nomor = $manual
             ? $data['nomor']
-            : $this->nomor($request->user(), $jenis, $data);
+            : ($lama ?? $this->nomor($request->user(), $jenis, $data));
+
+        // Beri tahu Marketing:
+        // - Surat Pengumuman: SETIAP kali dicetak, karena daftar yang lulus bisa
+        //   berubah dan Marketing perlu tahu versi terbaru.
+        // - Surat Undangan: hanya saat PERTAMA kali terbit (nomor DSPM baru);
+        //   unduh ulang surat yang sama tidak mengirim email lagi.
+        if (! $undangan || (! $manual && $lama === null)) {
+            $this->notifier->suratPsikotesTerbit($undangan, $nomor, $data, $peserta, $request->user());
+        }
+
+        // Pengumuman kelulusan dicatat (batch + tanggal psikotes), lalu Finance
+        // otomatis mendapat draft Surat Biaya untuk siswa-siswa di dalamnya.
+        if (! $undangan) {
+            $this->catatPengumuman($nomor, $data, $peserta, $request->user());
+        }
 
         $this->logger->log('exported', "Unduh surat {$jenis} psikotes {$data['batch']} ({$nomor})", 'hr');
 
@@ -131,12 +153,51 @@ class SuratPsikotesController extends Controller
      */
     private function nomor(User $user, string $jenis, array $data): string
     {
-        $modul = "psikotes-{$jenis}";
-        $ref = md5($data['batch'].'|'.$data['tanggal_psikotes']);
+        return $this->nomorLama($jenis, $data)
+            ?? $this->penomoran->terbitkan($user, self::KODE_DOKUMEN, "psikotes-{$jenis}", self::referensi($data));
+    }
 
-        $lama = PenomoranLog::query()->where('modul', $modul)->where('referensi_id', $ref)->value('nomor_lengkap');
+    /**
+     * Simpan/perbarui catatan Surat Pengumuman Hasil Psikotes (satu per batch +
+     * tanggal psikotes) dan sinkronkan draft Surat Biaya Finance.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $peserta
+     */
+    private function catatPengumuman(string $nomor, array $data, $peserta, User $user): void
+    {
+        SuratHasilPsikotes::query()->updateOrCreate(
+            ['batch' => $data['batch'], 'tanggal_psikotes' => Carbon::parse($data['tanggal_psikotes'])->toDateString()],
+            [
+                'nomor_surat' => $nomor,
+                'jumlah_lulus' => $peserta->count(),
+                'lead_ids' => $peserta->pluck('lead_id')->filter()->unique()->values()->all(),
+                'tanggal_surat' => Carbon::parse($data['tanggal_surat'])->toDateString(),
+                'pembuat_username' => $user->username,
+                'pembuat_nama' => $user->name,
+            ],
+        );
 
-        return $lama ?? $this->penomoran->terbitkan($user, self::KODE_DOKUMEN, $modul, $ref);
+        $this->suratBiaya->sinkron();
+    }
+
+    /**
+     * Nomor surat yang sama (jenis + batch + tanggal psikotes) yang sudah pernah terbit.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function nomorLama(string $jenis, array $data): ?string
+    {
+        return PenomoranLog::query()
+            ->where('modul', "psikotes-{$jenis}")
+            ->where('referensi_id', self::referensi($data))
+            ->value('nomor_lengkap');
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private static function referensi(array $data): string
+    {
+        return md5($data['batch'].'|'.$data['tanggal_psikotes']);
     }
 
     /**
@@ -189,6 +250,7 @@ class SuratPsikotesController extends Controller
             ->orderBy('nama_calon')
             ->get()
             ->map(fn (Psikotes $p) => [
+                'lead_id' => $p->lead_id,
                 'nama' => $p->nama_calon,
                 'daerah' => $p->lead?->provinsi ?: ($p->lead?->kota_kabupaten ?: '-'),
                 'batch' => $p->lead?->batch ?: '-',

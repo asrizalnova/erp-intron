@@ -296,7 +296,7 @@
 
                             <InputGroup label="Harga Satuan" error={errorBaris(i, 'harga_satuan')} required>
                                 <TextInput
-                                    type="number"
+                                    type="rupiah"
                                     value={baris.harga_satuan}
                                     oninput={(value) => (baris.harga_satuan = value)}
                                     placeholder="50000"

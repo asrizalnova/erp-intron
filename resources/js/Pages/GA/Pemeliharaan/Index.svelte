@@ -214,7 +214,7 @@
             </InputGroup>
             {#if proses.status === 'Selesai'}
                 <InputGroup label="Biaya" error={errors.biaya} hint="Opsional, dalam Rupiah">
-                    <TextInput type="number" value={proses.biaya} oninput={(v) => (proses.biaya = v)} invalid={Boolean(errors.biaya)} />
+                    <TextInput type="rupiah" value={proses.biaya} oninput={(v) => (proses.biaya = v)} invalid={Boolean(errors.biaya)} />
                 </InputGroup>
                 {#if proses.p.aset}<p class="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{t('Kondisi aset :aset otomatis dicatat kembali Baik di Pemantauan Aset.', { aset: proses.p.aset })}</p>{/if}
             {/if}

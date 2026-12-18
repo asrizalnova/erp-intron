@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Surat pemberitahuan biaya pelatihan untuk satu siswa.
+ * Surat pemberitahuan biaya pelatihan, SATU PER Surat Pengumuman Hasil
+ * Psikotes dari HR (surat_hasil_psikotes_id), untuk siswa yang lulus di
+ * pengumuman itu. Baris lama per siswa (lead_id) tetap terbaca.
  *
  * Asal data: sheet `SuratBiaya_Finance`.
  *
@@ -19,10 +21,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * dikirim ke siswa adalah dokumen, dan angkanya tidak boleh berubah hanya
  * karena Finance mengubah nominal yang berlaku bulan depan.
  *
- * `surat_psikotes_id` dibiarkan nullable. Di portal lama surat ini selalu
- * membalas Surat Pengumuman Hasil Psikotes dari HR, tapi modul HR itu belum
- * ada di sini. Kolomnya sudah disiapkan supaya penyambungannya nanti tidak
- * perlu mengubah struktur tabel.
  */
 class SuratBiaya extends Model
 {
@@ -30,7 +28,7 @@ class SuratBiaya extends Model
 
     protected $fillable = [
         'lead_id',
-        'surat_psikotes_id',
+        'surat_hasil_psikotes_id',
         'nama_calon',
         'batch',
         'nomor_surat',
@@ -74,6 +72,36 @@ class SuratBiaya extends Model
         return $this->belongsTo(Lead::class, 'lead_id');
     }
 
+    public function pengumuman(): BelongsTo
+    {
+        return $this->belongsTo(SuratHasilPsikotes::class, 'surat_hasil_psikotes_id');
+    }
+
+    /**
+     * Nama siswa yang dicakup surat ini: dari pengumuman psikotesnya, atau
+     * satu nama untuk surat lama per siswa.
+     *
+     * @return array<int, string>
+     */
+    public function peserta(): array
+    {
+        if ($this->pengumuman) {
+            return $this->pengumuman->namaPeserta();
+        }
+
+        return array_values(array_filter([$this->nama_calon]));
+    }
+
+    /** Label singkat untuk daftar & email, mis. "Batch 1 - Februari 2027 · psikotes 26 Nov 2026". */
+    public function label(): string
+    {
+        if ($p = $this->pengumuman) {
+            return trim(($p->batch ?: 'Tanpa batch').($p->tanggal_psikotes ? ' · psikotes '.$p->tanggal_psikotes->locale('id')->translatedFormat('d M Y') : ''));
+        }
+
+        return (string) ($this->nama_calon ?: ($this->batch ?: 'Surat biaya'));
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Scope
@@ -102,7 +130,8 @@ class SuratBiaya extends Model
         return $query->where(function (Builder $q) use ($like): void {
             $q->where('nama_calon', 'like', $like)
                 ->orWhere('batch', 'like', $like)
-                ->orWhere('nomor_surat', 'like', $like);
+                ->orWhere('nomor_surat', 'like', $like)
+                ->orWhereHas('pengumuman', fn (Builder $p) => $p->where('nomor_surat', 'like', $like));
         });
     }
 
@@ -165,6 +194,6 @@ class SuratBiaya extends Model
     {
         $nomor = str_replace(['/', '\\'], '-', (string) ($this->nomor_surat ?: 'draft'));
 
-        return 'Surat-Biaya-'.$nomor.'-'.str_replace(' ', '-', (string) $this->nama_calon).'.pdf';
+        return 'Surat-Biaya-'.$nomor.($this->nama_calon ? '-'.str_replace(' ', '-', (string) $this->nama_calon) : '').'.pdf';
     }
 }

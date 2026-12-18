@@ -7,14 +7,13 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\SuratBiayaRequest;
 use App\Http\Resources\SuratBiayaResource;
-use App\Models\Lead;
 use App\Models\SuratBiaya;
 use App\Services\ActivityLogger;
+use App\Services\CalonSiswaNotifier;
 use App\Services\PembayaranService;
 use App\Services\PenomoranService;
 use App\Services\PermissionService;
 use App\Services\SuratBiayaOtomatis;
-use App\Support\MarketingOption;
 use App\Support\SuratBiayaOption;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,20 +26,14 @@ use Throwable;
 /**
  * Surat Biaya (Finance) — pengganti sisi Finance di SuratBiaya.gs.
  *
- * Finance membuat surat pemberitahuan biaya pelatihan per siswa yang sudah
- * lulus psikotes, menerbitkannya dengan nomor resmi, lalu Marketing
- * menyampaikannya ke siswa.
+ * Satu surat pemberitahuan biaya pelatihan PER Surat Pengumuman Hasil
+ * Psikotes dari HR (seperti portal lama): draft-nya dibuat otomatis begitu
+ * HR mencetak pengumuman, Finance memeriksa lalu menerbitkannya dengan
+ * nomor resmi, lalu Marketing menyampaikannya ke siswa-siswa yang lulus.
  *
- * Dua hal yang beda dari portal lama dan disengaja:
- *
- *   1. Surat ini TIDAK menunggu Surat Pengumuman Hasil Psikotes dari HR.
- *      Modul HR itu belum ada di sistem ini, dan menunggunya berarti menu
- *      ini kosong terus. Kolom `surat_psikotes_id` sudah disiapkan untuk
- *      disambungkan nanti.
- *
- *   2. Rincian biaya DIBEKUKAN ke baris surat saat diterbitkan, bukan dibaca
- *      ulang dari setelan biaya. Surat yang sudah dikirim adalah dokumen,
- *      angkanya tidak boleh berubah karena setelan diganti bulan depan.
+ * Rincian biaya DIBEKUKAN ke baris surat saat diterbitkan, bukan dibaca
+ * ulang dari setelan biaya. Surat yang sudah dikirim adalah dokumen,
+ * angkanya tidak boleh berubah karena setelan diganti bulan depan.
  */
 class SuratBiayaController extends Controller
 {
@@ -52,11 +45,12 @@ class SuratBiayaController extends Controller
         private readonly PenomoranService $penomoran,
         private readonly PermissionService $permissions,
         private readonly SuratBiayaOtomatis $otomatis,
+        private readonly CalonSiswaNotifier $notifier,
     ) {}
 
     public function index(Request $request): Response
     {
-        // Draft dibuat/diperbarui otomatis untuk semua siswa Lulus Psikotes.
+        // Draft dibuat/diperbarui otomatis untuk tiap Surat Pengumuman Hasil Psikotes.
         $this->otomatis->sinkron();
 
         $filters = [
@@ -66,7 +60,7 @@ class SuratBiayaController extends Controller
         ];
 
         $daftar = SuratBiaya::query()
-            ->with('lead')
+            ->with(['lead', 'pengumuman'])
             ->cari($filters['cari'])
             ->when($filters['status'], fn ($q, $v) => $q->where('status', $v))
             ->when($filters['batch'], fn ($q, $v) => $q->where('batch', $v))
@@ -85,20 +79,7 @@ class SuratBiayaController extends Controller
             'ringkasan' => [
                 'draft' => SuratBiaya::query()->where('status', SuratBiayaOption::DRAFT)->count(),
                 'terbit' => SuratBiaya::query()->terbit()->count(),
-                'belum_dibuat' => $this->siswaBelumBersurat()->count(),
             ],
-
-            // Siswa lulus psikotes yang belum punya surat. Ini daftar kerja
-            // Finance, bukan sekadar isian dropdown.
-            'calon' => $this->siswaBelumBersurat()
-                ->map(fn (Lead $lead): array => [
-                    'id' => $lead->id,
-                    'nama_calon' => $lead->nama_calon,
-                    'batch' => (string) ($lead->batch ?? ''),
-                    'skema' => $lead->skema_pembayaran,
-                    'label' => $lead->nama_calon.($lead->batch ? " ({$lead->batch})" : ''),
-                ])
-                ->values(),
 
             'opsi' => [
                 'status' => SuratBiayaOption::status(),
@@ -111,66 +92,6 @@ class SuratBiayaController extends Controller
                 'pdf_tersedia' => $this->pdfTersedia(),
             ],
         ]);
-    }
-
-    /**
-     * Buat draft surat.
-     *
-     * Rincian biaya diisi dari tangga tagihan siswa saat ini, tapi belum
-     * dibekukan: selama masih draft, Finance boleh mengubah isinya dan
-     * rinciannya dihitung ulang.
-     */
-    public function store(SuratBiayaRequest $request): RedirectResponse
-    {
-        $data = $request->validated();
-
-        $lead = Lead::find($data['lead_id']);
-
-        if ($lead === null) {
-            return back()->with('error', 'Data siswa tidak ditemukan.');
-        }
-
-        if ($lead->status !== MarketingOption::STATUS_LULUS_PSIKOTES) {
-            return back()->with('error', "{$lead->nama_calon} belum berstatus Lulus Psikotes, jadi surat biaya belum bisa dibuat.");
-        }
-
-        $sudahAda = SuratBiaya::query()
-            ->where('lead_id', $lead->id)
-            ->whereIn('status', [SuratBiayaOption::DRAFT, SuratBiayaOption::TERBIT, SuratBiayaOption::TERKIRIM])
-            ->first();
-
-        if ($sudahAda !== null) {
-            return back()->with(
-                'error',
-                "{$lead->nama_calon} sudah punya surat biaya (status {$sudahAda->status}). "
-                .'Hapus dulu draftnya kalau mau dibuat ulang.',
-            );
-        }
-
-        $surat = SuratBiaya::create([
-            ...$this->isiSurat($data, $lead),
-
-            'lead_id' => $lead->id,
-
-            // Nama dan batch disnapshot: surat adalah dokumen dan harus tetap
-            // terbaca atas nama yang tercantum saat diterbitkan.
-            'nama_calon' => $lead->nama_calon,
-            'batch' => $lead->batch,
-            'skema_pembayaran' => $lead->skema_pembayaran,
-
-            'status' => SuratBiayaOption::DRAFT,
-            'dibuat_oleh' => $request->user()->username,
-            'dibuat_nama' => $request->user()->name,
-        ]);
-
-        $this->logger->log(
-            'created',
-            "Buat draft surat biaya {$lead->nama_calon}",
-            self::MODULE,
-            $surat,
-        );
-
-        return back()->with('success', "Draft surat biaya {$lead->nama_calon} tersimpan. Periksa isinya, lalu terbitkan.");
     }
 
     /**
@@ -190,23 +111,17 @@ class SuratBiayaController extends Controller
             );
         }
 
-        $lead = $suratBiaya->lead;
-
-        if ($lead === null) {
-            return back()->with('error', 'Data siswa untuk surat ini sudah tidak ada.');
-        }
-
         // Setelah diubah Finance, draft bukan lagi "milik sistem", jadi rekening &
         // penandatangannya tidak ditimpa lagi oleh nilai bawaan (lihat SuratBiayaOtomatis).
         $suratBiaya->update([
-            ...$this->isiSurat($request->validated(), $lead),
+            ...$this->isiSurat($request->validated()),
             'dibuat_oleh' => $request->user()->username,
             'dibuat_nama' => $request->user()->name,
         ]);
 
         $this->logger->log(
             'updated',
-            "Ubah draft surat biaya {$suratBiaya->nama_calon}",
+            "Ubah draft surat biaya {$suratBiaya->label()}",
             self::MODULE,
             $suratBiaya,
         );
@@ -256,9 +171,11 @@ class SuratBiayaController extends Controller
             return back()->with('error', 'Nomor surat gagal diterbitkan, jadi suratnya dibiarkan tetap draft. Coba lagi.');
         }
 
+        $this->notifier->suratBiayaTerbit($suratBiaya->fresh());
+
         $this->logger->log(
             'approved',
-            "Terbitkan surat biaya {$suratBiaya->nomor_surat} untuk {$suratBiaya->nama_calon}",
+            "Terbitkan surat biaya {$suratBiaya->nomor_surat} untuk {$suratBiaya->label()}",
             self::MODULE,
             $suratBiaya,
         );
@@ -279,7 +196,7 @@ class SuratBiayaController extends Controller
             return back()->with('error', 'Hanya draft yang bisa dihapus. Surat yang sudah bernomor harus tetap tercatat.');
         }
 
-        $nama = $suratBiaya->nama_calon;
+        $nama = $suratBiaya->label();
 
         $this->logger->log('deleted', "Hapus draft surat biaya {$nama}", self::MODULE, $suratBiaya);
 
@@ -348,7 +265,7 @@ class SuratBiayaController extends Controller
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function isiSurat(array $data, Lead $lead): array
+    private function isiSurat(array $data): array
     {
         $bawaan = SuratBiayaOption::bawaan();
 
@@ -365,27 +282,8 @@ class SuratBiayaController extends Controller
             'penandatangan_jabatan' => $data['penandatangan_jabatan'] ?: $bawaan['penandatangan_jabatan'],
             'tembusan' => $data['tembusan'] ?? $bawaan['tembusan'],
 
-            ...$this->otomatis->rincian($lead),
+            ...$this->otomatis->rincianStandar(),
         ];
-    }
-
-    /**
-     * Siswa lulus psikotes yang belum punya surat biaya sama sekali.
-     *
-     * @return \Illuminate\Database\Eloquent\Collection<int, Lead>
-     */
-    private function siswaBelumBersurat()
-    {
-        return Lead::query()
-            ->where('status', MarketingOption::STATUS_LULUS_PSIKOTES)
-            ->whereNotExists(function ($q): void {
-                $q->selectRaw('1')
-                    ->from('finance_surat_biaya')
-                    ->whereColumn('finance_surat_biaya.lead_id', 'marketing_leads.id');
-            })
-            ->orderByDesc('batch')
-            ->orderBy('nama_calon')
-            ->get();
     }
 
     private function pdfTersedia(): bool

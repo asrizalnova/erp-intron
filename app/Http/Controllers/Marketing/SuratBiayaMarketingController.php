@@ -41,6 +41,7 @@ class SuratBiayaMarketingController extends Controller
         ];
 
         $daftar = SuratBiaya::query()
+            ->with('pengumuman')
             ->sudahTerbit()
             ->cari($filters['cari'])
             ->when($filters['status'], fn ($q, $v) => $q->where('status', $v))
@@ -101,11 +102,11 @@ class SuratBiayaMarketingController extends Controller
 
         $this->logger->log(
             'updated',
-            "Tandai surat biaya {$suratBiaya->nomor_surat} terkirim ke {$suratBiaya->nama_calon}",
+            "Tandai surat biaya {$suratBiaya->nomor_surat} terkirim ke {$suratBiaya->label()}",
             self::MODULE,
             $suratBiaya,
         );
 
-        return back()->with('success', "Surat {$suratBiaya->nomor_surat} ditandai sudah disampaikan ke {$suratBiaya->nama_calon}.");
+        return back()->with('success', "Surat {$suratBiaya->nomor_surat} ditandai sudah disampaikan ({$suratBiaya->label()}).");
     }
 }

@@ -23,6 +23,8 @@ final class PembayaranOption
 
     public const UANG_SERAGAM = 'Uang Seragam';
 
+    public const HARI_ORIENTASI = 'Hari Orientasi';
+
     public const SISA_BIAYA_PELATIHAN = 'Sisa Biaya Pelatihan';
 
     public const BIAYA_KEBERANGKATAN = 'Biaya Keberangkatan';
@@ -34,12 +36,28 @@ final class PembayaranOption
 
     public const KUNCI_BIAYA_KEBERANGKATAN = 'BiayaKeberangkatan';
 
+    /** Total biaya pelatihan per skema: dasar hitung Sisa Biaya Pelatihan. Bukan tahap tagihan sendiri. */
+    public const KUNCI_TOTAL_BIAYA_PELATIHAN = 'TotalBiayaPelatihan';
+
+    public const KUNCI_HARI_ORIENTASI = 'HariOrientasi';
+
     public const METODE_TRANSFER = 'Transfer Bank';
 
     /** @return array<int, string> */
     public static function skema(): array
     {
         return ['Skema 1', 'Skema 2', 'Skema 3'];
+    }
+
+    /**
+     * Skema yang WAJIB diisi harga Tanda Jadi & Uang Seragam-nya. Skema 3
+     * boleh dikosongkan: kosong berarti siswa Skema 3 tidak ditagih biaya itu.
+     *
+     * @return array<int, string>
+     */
+    public static function skemaWajib(): array
+    {
+        return ['Skema 1', 'Skema 2'];
     }
 
     /** @return array<int, string> */
@@ -63,6 +81,8 @@ final class PembayaranOption
             self::KUNCI_TANDA_JADI => 500000.0,
             self::KUNCI_UANG_SERAGAM => 0.0,
             self::KUNCI_BIAYA_KEBERANGKATAN => 0.0,
+            self::KUNCI_TOTAL_BIAYA_PELATIHAN => 0.0,
+            self::KUNCI_HARI_ORIENTASI => 0.0,
         ];
     }
 
@@ -74,6 +94,7 @@ final class PembayaranOption
         return [
             self::TANDA_JADI,
             self::UANG_SERAGAM,
+            self::HARI_ORIENTASI,
             self::SISA_BIAYA_PELATIHAN,
             self::BIAYA_KEBERANGKATAN,
         ];

@@ -12,6 +12,7 @@
     import ConfirmDialog from '../../../Components/UI/ConfirmDialog.svelte';
     import { can } from '../../../lib/permissions.js';
     import { rupiah } from '../../../lib/format.js';
+    import { t } from '../../../lib/i18n.js';
 
     let { daftar, filters = {}, ringkasan = {}, opsi = {} } = $props();
 
@@ -79,7 +80,7 @@
         <TextInput
             value={filters.cari ?? ''}
             oninput={(value) => ubahFilter('cari', value)}
-            placeholder="Cari nama siswa, batch, atau nomor surat..."
+            placeholder="Cari batch atau nomor surat..."
             class="pl-9"
         />
     </div>
@@ -104,7 +105,7 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
-                    <th class="px-4 py-3">Siswa</th>
+                    <th class="px-4 py-3">{t('Psikotes & Siswa')}</th>
                     <th class="px-4 py-3">Nomor Surat</th>
                     <th class="px-4 py-3">Total Biaya</th>
                     <th class="px-4 py-3">Batas Bayar</th>
@@ -117,11 +118,16 @@
                 {#each daftar.data as s (s.id)}
                     <tr class="align-top transition hover:bg-slate-50/60">
                         <td class="px-4 py-3">
-                            <p class="font-medium text-slate-800">{s.nama_calon}</p>
-                            <p class="text-xs text-slate-500">
-                                {s.batch || 'tanpa batch'}
-                                {#if s.skema}<span class="text-slate-300">&middot;</span> {s.skema}{/if}
-                            </p>
+                            <p class="font-medium text-slate-800">{s.penerima}</p>
+                            {#if s.nomor_pengumuman}
+                                <p class="font-mono text-[11px] text-slate-400">{t('Pengumuman')} {s.nomor_pengumuman}</p>
+                            {/if}
+                            {#if s.peserta?.length}
+                                <p class="mt-0.5 max-w-sm text-xs text-slate-500" title={s.peserta.join(', ')}>
+                                    <span class="font-medium text-slate-600">{t(':jumlah siswa lulus', { jumlah: s.peserta.length })}:</span>
+                                    {s.peserta.slice(0, 4).join(', ')}{s.peserta.length > 4 ? ', …' : ''}
+                                </p>
+                            {/if}
                         </td>
 
                         <td class="px-4 py-3">
@@ -190,7 +196,7 @@
     show={Boolean(konfirmasi)}
     title="Tandai sudah disampaikan?"
     message={konfirmasi
-        ? `Surat ${konfirmasi.nomor_surat} untuk ${konfirmasi.nama_calon} akan ditandai sudah disampaikan. Tanda ini tidak bisa dibatalkan.`
+        ? `Surat ${konfirmasi.nomor_surat} untuk ${konfirmasi.penerima} akan ditandai sudah disampaikan. Tanda ini tidak bisa dibatalkan.`
         : ''}
     confirmLabel="Tandai Terkirim"
     onconfirm={tandai}

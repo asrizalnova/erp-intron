@@ -32,6 +32,8 @@ class SetelanBiayaController extends Controller
     private const INTI = [
         PembayaranOption::KUNCI_TANDA_JADI => ['Tanda Jadi', true],
         PembayaranOption::KUNCI_UANG_SERAGAM => ['Uang Seragam', true],
+        PembayaranOption::KUNCI_HARI_ORIENTASI => ['Pembayaran Hari Orientasi', false],
+        PembayaranOption::KUNCI_TOTAL_BIAYA_PELATIHAN => ['Total Biaya Pelatihan', false],
         PembayaranOption::KUNCI_BIAYA_KEBERANGKATAN => ['Biaya Keberangkatan', false],
     ];
 
@@ -50,13 +52,23 @@ class SetelanBiayaController extends Controller
             $baris = $tersimpan->get($kunci);
 
             // Belum punya harga per skema: tampilkan aturan lama.
-            $harga = $baris?->nilai_skema ?? array_fill_keys($kunci === PembayaranOption::KUNCI_BIAYA_KEBERANGKATAN ? ['Skema 1'] : PembayaranOption::skema(), $nilai[$kunci]);
+            $harga = $baris?->nilai_skema ?? match ($kunci) {
+                PembayaranOption::KUNCI_BIAYA_KEBERANGKATAN => ['Skema 1' => $nilai[$kunci]],
+                // Biaya baru: kosong (belum berlaku) sampai Finance mengisinya.
+                PembayaranOption::KUNCI_HARI_ORIENTASI, PembayaranOption::KUNCI_TOTAL_BIAYA_PELATIHAN => [],
+                default => array_fill_keys(PembayaranOption::skema(), $nilai[$kunci]),
+            };
 
             return [
                 'kunci' => $kunci,
                 'nama' => $d[0],
                 'inti' => true,
                 'wajib' => $d[1],
+                'keterangan' => match ($kunci) {
+                    PembayaranOption::KUNCI_TOTAL_BIAYA_PELATIHAN => 'Total keseluruhan biaya (mis. 16.000.000). Sisa Biaya Pelatihan dihitung otomatis.',
+                    PembayaranOption::KUNCI_HARI_ORIENTASI => 'Dibayar pada saat Hari Orientasi.',
+                    default => 'Biaya inti',
+                },
                 'harga' => $this->hargaUrut($harga),
                 'tersimpan' => $baris !== null,
                 ...$this->jejak($baris),
@@ -172,11 +184,14 @@ class SetelanBiayaController extends Controller
     private function validasiHarga(Request $request, bool $wajib): array
     {
         $skema = PembayaranOption::skema();
-        $aturan = $wajib ? ['required', 'numeric', 'min:0', 'max:9999999999'] : ['nullable', 'numeric', 'min:0', 'max:9999999999'];
+        $aturan = fn (string $s): array => [
+            $wajib && in_array($s, PembayaranOption::skemaWajib(), true) ? 'required' : 'nullable',
+            'numeric', 'min:0', 'max:9999999999',
+        ];
 
         $data = $request->validate(
-            ['harga' => ['array'], ...collect($skema)->mapWithKeys(fn ($s, $i) => ["harga.$i" => $aturan])->all()],
-            ['required' => __('Harga wajib diisi untuk semua skema.')],
+            ['harga' => ['array'], ...collect($skema)->mapWithKeys(fn ($s, $i) => ["harga.$i" => $aturan($s)])->all()],
+            ['required' => __('Harga wajib diisi untuk Skema 1 dan Skema 2.')],
             collect($skema)->mapWithKeys(fn ($s, $i) => ["harga.$i" => "harga {$s}"])->all(),
         );
 
@@ -197,10 +212,14 @@ class SetelanBiayaController extends Controller
         return $peta;
     }
 
-    /** Biaya Keberangkatan boleh dikosongkan semua (tidak ditagih di skema mana pun). */
+    /** Biaya ini boleh dikosongkan semua (tidak ditagih di skema mana pun). */
     private function bolehKosong(Request $request): bool
     {
-        return $request->route('kunci') === PembayaranOption::KUNCI_BIAYA_KEBERANGKATAN;
+        return in_array($request->route('kunci'), [
+            PembayaranOption::KUNCI_BIAYA_KEBERANGKATAN,
+            PembayaranOption::KUNCI_HARI_ORIENTASI,
+            PembayaranOption::KUNCI_TOTAL_BIAYA_PELATIHAN,
+        ], true);
     }
 
     /**

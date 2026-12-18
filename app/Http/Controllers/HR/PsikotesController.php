@@ -11,7 +11,6 @@ use App\Http\Resources\PsikotesResource;
 use App\Models\Lead;
 use App\Models\Psikotes;
 use App\Services\ActivityLogger;
-use App\Services\SuratBiayaOtomatis;
 use App\Support\MarketingOption;
 use App\Support\PsikotesOption;
 use Illuminate\Http\RedirectResponse;
@@ -42,7 +41,6 @@ class PsikotesController extends Controller
 
     public function __construct(
         private readonly ActivityLogger $logger,
-        private readonly SuratBiayaOtomatis $suratBiaya,
     ) {}
 
     public function index(Request $request): Response
@@ -96,27 +94,7 @@ class PsikotesController extends Controller
 
         $data = $request->validated();
 
-        $psikotes = DB::transaction(function () use ($lead, $data, $request): Psikotes {
-            $psikotes = Psikotes::create([
-                'lead_id' => $lead->id,
-
-                // Nama dan kontak disalin sebagai snapshot, sama seperti
-                // portal lama. Kalau lead-nya kelak diperbaiki namanya,
-                // surat pengumuman yang sudah terbit tetap cocok.
-                'nama_calon' => $lead->nama_calon,
-                'kontak' => $lead->kontak,
-
-                'tanggal_psikotes' => $data['tanggal_psikotes'] ?? now(),
-                'hasil' => $data['hasil'],
-                'catatan' => $data['catatan'] ?? null,
-                'pic' => $request->user()->username,
-            ]);
-
-            $lead->update(['status' => PsikotesOption::statusLeadDari($data['hasil'])]);
-            $this->suratBiaya->sinkron($lead);
-
-            return $psikotes;
-        });
+        $psikotes = DB::transaction(fn (): Psikotes => $this->catat($lead, $data, $request->user()->username));
 
         $this->logger->log(
             'created',
@@ -126,6 +104,66 @@ class PsikotesController extends Controller
         );
 
         return back()->with('success', __('Hasil psikotes :nama_calon berhasil dicatat.', ['nama_calon' => $lead->nama_calon]));
+    }
+
+    /**
+     * Catat hasil yang sama untuk beberapa calon siswa sekaligus (centang di
+     * antrian). Tiap siswa dicatat persis seperti "Catat Hasil" satu per satu;
+     * yang statusnya sudah bukan "Siap Psikotes" dilewati.
+     */
+    public function storeMassal(PsikotesRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $ids = $request->validate([
+            'lead_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'lead_ids.*' => ['integer'],
+        ], ['lead_ids.required' => __('Pilih minimal satu calon siswa.')])['lead_ids'];
+
+        $leads = Lead::query()->whereIn('id', $ids)->where('status', PsikotesOption::STATUS_ANTRIAN)->get();
+
+        if ($leads->isEmpty()) {
+            return back()->with('error', __('Tidak ada calon siswa terpilih yang masih berstatus "Siap Psikotes".'));
+        }
+
+        DB::transaction(function () use ($leads, $data, $request): void {
+            foreach ($leads as $lead) {
+                $psikotes = $this->catat($lead, $data, $request->user()->username);
+                $this->logger->log('created', "Mencatat hasil psikotes {$lead->nama_calon}: {$data['hasil']} (massal)", self::MODULE, $psikotes);
+            }
+        });
+
+        $dilewati = count(array_unique($ids)) - $leads->count();
+
+        return back()->with('success', __(':jumlah calon siswa dicatat :hasil.', ['jumlah' => $leads->count(), 'hasil' => __($data['hasil'])])
+            .($dilewati > 0 ? ' '.__(':jumlah dilewati karena statusnya sudah bukan "Siap Psikotes".', ['jumlah' => $dilewati]) : ''));
+    }
+
+    /**
+     * Satu catatan psikotes + status lead. Dipanggil di dalam transaksi. (Draft Surat Biaya
+     * dibuat dari Surat Pengumuman Hasil Psikotes, bukan per hasil.)
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function catat(Lead $lead, array $data, string $pic): Psikotes
+    {
+        $psikotes = Psikotes::create([
+            'lead_id' => $lead->id,
+
+            // Nama dan kontak disalin sebagai snapshot, sama seperti
+            // portal lama. Kalau lead-nya kelak diperbaiki namanya,
+            // surat pengumuman yang sudah terbit tetap cocok.
+            'nama_calon' => $lead->nama_calon,
+            'kontak' => $lead->kontak,
+
+            'tanggal_psikotes' => $data['tanggal_psikotes'] ?? now(),
+            'hasil' => $data['hasil'],
+            'catatan' => $data['catatan'] ?? null,
+            'pic' => $pic,
+        ]);
+
+        $lead->update(['status' => PsikotesOption::statusLeadDari($data['hasil'])]);
+
+        return $psikotes;
     }
 
     /**
@@ -151,7 +189,6 @@ class PsikotesController extends Controller
             ]);
 
             $psikotes->lead?->update(['status' => PsikotesOption::statusLeadDari($data['hasil'])]);
-            $psikotes->lead && $this->suratBiaya->sinkron($psikotes->lead);
         });
 
         $this->logger->log(
@@ -187,7 +224,6 @@ class PsikotesController extends Controller
 
         DB::transaction(function () use ($psikotes): void {
             $psikotes->lead?->update(['status' => PsikotesOption::STATUS_ANTRIAN]);
-            $psikotes->lead && $this->suratBiaya->sinkron($psikotes->lead);
             $psikotes->delete();
         });
 
@@ -224,7 +260,6 @@ class PsikotesController extends Controller
             // ke antrian supaya bisa dipsikotes ulang.
             if ($terakhir && $lead) {
                 $lead->update(['status' => PsikotesOption::STATUS_ANTRIAN]);
-                $this->suratBiaya->sinkron($lead);
             }
         });
 

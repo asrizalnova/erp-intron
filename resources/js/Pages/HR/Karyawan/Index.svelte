@@ -240,7 +240,7 @@
                     <AppButton
                         variant="secondary"
                         icon="pencil"
-                        onclick={() => { dibuka = null; editing = k; showForm = true; }}
+                        onclick={() => { editing = k; dibuka = null; showForm = true; }}
                     >
                         Ubah
                     </AppButton>
@@ -251,7 +251,7 @@
                 {/if}
 
                 {#if can($page, MENU, 'delete')}
-                    <AppButton variant="ghost" icon="trash" onclick={() => { dibuka = null; deleting = k; }}>
+                    <AppButton variant="ghost" icon="trash" onclick={() => { deleting = k; dibuka = null; }}>
                         Hapus
                     </AppButton>
                 {/if}

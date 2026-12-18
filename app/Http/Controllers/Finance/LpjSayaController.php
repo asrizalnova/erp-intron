@@ -13,6 +13,7 @@ use App\Models\RfaKategoriBiaya;
 use App\Models\RfaPengajuan;
 use App\Services\ActivityLogger;
 use App\Services\PermissionService;
+use App\Services\RfaNotifier;
 use App\Support\FilePreview;
 use App\Support\LpjOption;
 use App\Support\RfaOption;
@@ -50,6 +51,7 @@ class LpjSayaController extends Controller
     public function __construct(
         private readonly ActivityLogger $logger,
         private readonly PermissionService $permissions,
+        private readonly RfaNotifier $notifier,
     ) {}
 
     public function index(Request $request): Response
@@ -119,6 +121,8 @@ class LpjSayaController extends Controller
             return $laporan;
         });
 
+        $this->notifier->lpjPerluReviewFinance($laporan);
+
         $this->logger->log(
             'created',
             "Mengajukan LPJ untuk RFA {$rfa->form_no} (".count($data['items']).' item)',
@@ -164,6 +168,10 @@ class LpjSayaController extends Controller
                 $lpj->touch();
             }
         });
+
+        if ($ditolakSebelumnya) {
+            $this->notifier->lpjPerluReviewFinance($lpj->refresh(), diajukanUlang: true);
+        }
 
         $this->logger->log('updated', "Merevisi LPJ #{$lpj->id}", self::MODULE, $lpj);
 

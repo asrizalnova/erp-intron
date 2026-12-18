@@ -59,7 +59,7 @@
 
 <PageHeader
     title="Surat Biaya"
-    description="Terbitkan surat pemberitahuan biaya pelatihan per siswa, lalu Marketing menyampaikannya."
+    description="Terbitkan surat pemberitahuan biaya pelatihan per pengumuman hasil psikotes, lalu Marketing menyampaikannya."
 />
 
 {#if (opsi.setelan_belum_lengkap ?? []).length > 0}
@@ -79,7 +79,7 @@
 {/if}
 
 <p class="card mb-5 border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
-    {t('Draft surat dibuat otomatis untuk setiap siswa yang dicatat Lulus Psikotes oleh HR, memakai Setelan Biaya dan rekening bawaan. Finance tinggal memeriksa, mengubah bila perlu, lalu menerbitkan.')}
+    {t('Draft surat dibuat otomatis untuk setiap Surat Pengumuman Hasil Psikotes yang dicetak HR (satu surat untuk semua siswa yang lulus di pengumuman itu), memakai Setelan Biaya dan rekening bawaan. Finance tinggal memeriksa, mengubah bila perlu, lalu menerbitkan.')}
 </p>
 
 <div class="mb-5 grid gap-3 sm:grid-cols-2">
@@ -114,7 +114,7 @@
         <TextInput
             value={filters.cari ?? ''}
             oninput={(value) => ubahFilter('cari', value)}
-            placeholder="Cari nama siswa, batch, atau nomor surat..."
+            placeholder="Cari batch atau nomor surat..."
             class="pl-9"
         />
     </div>
@@ -139,7 +139,7 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
-                    <th class="px-4 py-3">Siswa</th>
+                    <th class="px-4 py-3">{t('Psikotes & Siswa')}</th>
                     <th class="px-4 py-3">Nomor Surat</th>
                     <th class="px-4 py-3">Total Biaya</th>
                     <th class="px-4 py-3">Batas Bayar</th>
@@ -152,11 +152,16 @@
                 {#each daftar.data as s (s.id)}
                     <tr class="align-top transition hover:bg-slate-50/60">
                         <td class="px-4 py-3">
-                            <p class="font-medium text-slate-800">{s.nama_calon}</p>
-                            <p class="text-xs text-slate-500">
-                                {s.batch || 'tanpa batch'}
-                                {#if s.skema}<span class="text-slate-300">&middot;</span> {s.skema}{/if}
-                            </p>
+                            <p class="font-medium text-slate-800">{s.penerima}</p>
+                            {#if s.nomor_pengumuman}
+                                <p class="font-mono text-[11px] text-slate-400">{t('Pengumuman')} {s.nomor_pengumuman}</p>
+                            {/if}
+                            {#if s.peserta?.length}
+                                <p class="mt-0.5 max-w-sm text-xs text-slate-500" title={s.peserta.join(', ')}>
+                                    <span class="font-medium text-slate-600">{t(':jumlah siswa lulus', { jumlah: s.peserta.length })}:</span>
+                                    {s.peserta.slice(0, 4).join(', ')}{s.peserta.length > 4 ? ', …' : ''}
+                                </p>
+                            {/if}
                         </td>
 
                         <td class="px-4 py-3">
@@ -234,7 +239,7 @@
         <EmptyState
             icon="invoice"
             title="Belum ada surat biaya"
-            description="Buat surat untuk siswa yang sudah lulus psikotes, lalu terbitkan supaya Marketing bisa menyampaikannya."
+            description="Draft muncul otomatis setelah HR mencetak Surat Pengumuman Hasil Psikotes."
         />
     {/if}
 
@@ -260,7 +265,7 @@
     show={Boolean(konfirmasiTerbit)}
     title="Terbitkan surat ini?"
     message={konfirmasiTerbit
-        ? `Nomor surat resmi akan terbit untuk ${konfirmasiTerbit.nama_calon} dan isinya tidak bisa diubah lagi setelah ini. Pastikan rincian biaya sebesar ${rupiah(konfirmasiTerbit.total_biaya)} sudah benar.`
+        ? `Nomor surat resmi akan terbit untuk ${konfirmasiTerbit.penerima} dan isinya tidak bisa diubah lagi setelah ini. Pastikan rincian biaya sebesar ${rupiah(konfirmasiTerbit.total_biaya)} sudah benar.`
         : ''}
     confirmLabel="Terbitkan"
     onconfirm={terbitkan}
@@ -271,7 +276,7 @@
     show={Boolean(konfirmasiHapus)}
     title="Hapus draft ini?"
     message={konfirmasiHapus
-        ? `Draft surat biaya ${konfirmasiHapus.nama_calon} akan dihapus. Belum ada nomor surat yang terbit, jadi tidak ada dokumen yang hilang.`
+        ? `Draft surat biaya ${konfirmasiHapus.penerima} akan dihapus. Belum ada nomor surat yang terbit, jadi tidak ada dokumen yang hilang. Draft akan dibuat lagi otomatis selama pengumuman psikotesnya masih ada.`
         : ''}
     confirmLabel="Hapus"
     variant="danger"

@@ -83,6 +83,8 @@
             {#if item?.ada_bukti}
                 <a
                     href={`/marketing/tanda-jadi/bukti/${item.id}`}
+                                    target="_blank"
+                                    rel="noopener"
                     class="mt-2 inline-block text-xs text-brand-600 underline-offset-2 hover:underline"
                 >
                     Buka bukti transfer
@@ -119,7 +121,7 @@
                 required
             >
                 <TextInput
-                    type="number"
+                    type="rupiah"
                     value={jumlah}
                     oninput={(value) => (jumlah = value)}
                     invalid={Boolean(errors.jumlah)}

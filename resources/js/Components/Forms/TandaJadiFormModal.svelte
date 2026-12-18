@@ -41,7 +41,21 @@
     });
 
     const pilihBerkas = (event) => {
-        berkas = event.currentTarget.files?.[0] ?? null;
+        const file = event.currentTarget.files?.[0] ?? null;
+        const maksMb = opsi.maks_bukti_mb ?? 6;
+
+        // Cek di browser dulu: berkas yang terlalu besar ditolak server tanpa
+        // penjelasan yang jelas, jadi beri tahu sebelum disimpan.
+        if (file && file.size > maksMb * 1024 * 1024) {
+            berkas = null;
+            event.currentTarget.value = '';
+            errors = { ...errors, bukti: `Ukuran berkas ${(file.size / 1024 / 1024).toFixed(1)} MB, maksimal ${maksMb} MB. Kecilkan dulu fotonya.` };
+
+            return;
+        }
+
+        berkas = file;
+        errors = { ...errors, bukti: undefined };
     };
 
     const submit = (event) => {
@@ -100,7 +114,7 @@
             required
         >
             <TextInput
-                type="number"
+                type="rupiah"
                 value={jumlah}
                 oninput={(value) => (jumlah = value)}
                 invalid={Boolean(errors.jumlah)}

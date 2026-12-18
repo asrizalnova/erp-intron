@@ -84,7 +84,7 @@ final class RfaOption
             self::DISETUJUI => 'green',
             self::DITOLAK_FINANCE => 'red',
             self::DITOLAK_DIREKTUR => 'red',
-            self::DANA_DICAIRKAN => 'brand',
+            self::DANA_DICAIRKAN => 'green',
         ];
     }
 

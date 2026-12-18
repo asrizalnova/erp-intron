@@ -30,6 +30,7 @@ class UserResource extends JsonResource
             'atasan_id' => $this->atasan_id,
             'atasan_nama' => $this->whenLoaded('atasan', fn () => $this->atasan?->name),
             'is_active' => $this->is_active,
+            'tanpa_kpi' => (bool) $this->tanpa_kpi,
             'joined_at' => $this->joined_at?->format('Y-m-d'),
             'last_login_at' => $this->last_login_at?->format('d/m/Y H:i'),
             'role_id' => $this->role_id,

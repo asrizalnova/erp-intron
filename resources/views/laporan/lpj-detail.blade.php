@@ -12,10 +12,12 @@
         .kop img { width: 100%; max-height: 3.2cm; }
         .h1 { font-size: 13pt; font-weight: bold; text-decoration: underline; }
 
-        table.info { width: 100%; border-collapse: collapse; margin: 10px 0 12px; }
-        table.info td { padding: 2px 0; vertical-align: top; }
-        table.info td.k { width: 120px; color: #333; }
-        table.info td.s { width: 10px; }
+        /* Lebar kolom tetap: dengan lebar otomatis, judul proyek yang panjang membuat
+           tabel melebar dan dompdf memecah tiap baris ke halaman baru. */
+        table.info { width: 100%; border-collapse: collapse; margin: 10px 0 12px; table-layout: fixed; }
+        table.info td { padding: 2px 0; vertical-align: top; word-wrap: break-word; }
+        table.info td.k { width: 17%; color: #333; }
+        table.info td.s { width: 2%; }
 
         .bagian { font-weight: bold; margin: 10px 0 4px; }
 

@@ -110,6 +110,15 @@ class KpiEvaluasi extends Model
             ->whereRaw('LOWER(atasan_username) = ?', [mb_strtolower($username)]);
     }
 
+    /**
+     * Sembunyikan KPI milik pengguna yang ditandai "Sembunyikan dari KPI" oleh
+     * Superadmin (mis. Manajer): tidak muncul di penilaian, daftar, resume, dan badge.
+     */
+    public function scopeTampil(Builder $query): Builder
+    {
+        return $query->whereNotIn('username', User::query()->where('tanpa_kpi', true)->select('username'));
+    }
+
     public function scopeMenungguPimpinan(Builder $query): Builder
     {
         return $query->where('status', KpiOption::MENUNGGU_PIMPINAN);

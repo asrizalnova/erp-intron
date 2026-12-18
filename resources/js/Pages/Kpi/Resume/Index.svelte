@@ -7,13 +7,24 @@
     import EmptyState from '../../../Components/UI/EmptyState.svelte';
     import ScrollableTable from '../../../Components/UI/ScrollableTable.svelte';
     import { t } from '../../../lib/i18n.js';
+    import KpiSaya from '../Saya/Index.svelte';
+    import DaftarEvaluasi from '../Evaluasi/Index.svelte';
 
-    let { baris = [], ringkasan = {}, filters = {}, opsi = {} } = $props();
+    // gabung: Direktur & Manajer, satu menu berisi Penilaian, Daftar Evaluasi, dan Resume.
+    let { baris = [], ringkasan = {}, filters = {}, opsi = {}, gabung = false, tab: tabAwal = 'penilaian', penilaian = null, daftarEvaluasi = null } = $props();
+
+    let tab = $state(tabAwal);
+    const jumlahPerluNilai = $derived((penilaian?.perluDinilaiAtasan?.length ?? 0) + (penilaian?.perluDinilaiPimpinan?.length ?? 0));
+    const daftarTab = $derived([
+        { kunci: 'penilaian', label: 'Penilaian', badge: jumlahPerluNilai },
+        { kunci: 'evaluasi', label: 'Daftar Evaluasi', badge: 0 },
+        { kunci: 'resume', label: 'Resume', badge: 0 },
+    ]);
 
     const ubah = (kunci, nilai) => {
         router.get(
             '/kpi/resume',
-            { ...filters, [kunci]: nilai },
+            { ...filters, ...(gabung ? { tab } : {}), [kunci]: nilai },
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -34,13 +45,40 @@
 </script>
 
 <svelte:head>
-    <title>{t('Resume KPI')} - ERP Intron</title>
+    <title>{t(gabung ? 'KPI Staff' : 'Resume KPI')} - ERP Intron</title>
 </svelte:head>
 
 <PageHeader
-    title="Resume KPI"
-    description="Rekap nilai akhir seluruh karyawan dalam satu periode. Halaman ini hanya membaca, penilaian tetap di KPI Saya."
+    title={gabung ? 'KPI Staff' : 'Resume KPI'}
+    description={gabung
+        ? 'Nilai KPI staf yang menunggu penilaianmu, pantau seluruh evaluasi, dan lihat rekap nilai akhir per periode.'
+        : 'Rekap nilai akhir seluruh karyawan dalam satu periode. Halaman ini hanya membaca, penilaian tetap di KPI Saya.'}
 />
+
+{#if gabung}
+    <div class="mb-5 flex gap-1 rounded-xl bg-slate-200/60 p-1">
+        {#each daftarTab as tb (tb.kunci)}
+            <button
+                type="button"
+                class="flex-1 rounded-lg px-4 py-2 text-sm font-medium transition {tab === tb.kunci ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}"
+                onclick={() => (tab = tb.kunci)}
+            >
+                {t(tb.label)}
+                {#if tb.badge > 0}
+                    <span class="ml-1.5 rounded-full bg-rose-500 px-2 py-0.5 text-xs font-semibold text-white">{tb.badge}</span>
+                {/if}
+            </button>
+        {/each}
+    </div>
+
+    {#if tab === 'penilaian' && penilaian}
+        <KpiSaya {...penilaian} tersemat={true} urlSkor="/kpi/resume" />
+    {:else if tab === 'evaluasi' && daftarEvaluasi}
+        <DaftarEvaluasi {...daftarEvaluasi} tersemat={true} urlDasar="/kpi/resume" kueriTambahan={{ tab: 'evaluasi' }} />
+    {/if}
+{/if}
+
+{#if !gabung || tab === 'resume'}
 
 <div class="card mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
     <SelectInput
@@ -179,3 +217,4 @@
 <p class="mt-3 text-xs text-slate-500">
     {t('Baris berlatar abu artinya evaluasinya masih berjalan, jadi nilainya belum final dan tidak ikut dihitung di ringkasan atas. Kolom Multiplier berasal dari template Excel aslinya dan ditampilkan sebagai referensi saja, tidak dipakai menghitung apa pun.')}
 </p>
+{/if}

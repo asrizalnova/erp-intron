@@ -35,6 +35,20 @@
     let buatSurat = $state(false);
     let mengembalikan = $state(null);
 
+    // Pilihan massal di antrian.
+    let dipilih = $state([]);
+    let massal = $state(null); // { leads, hasil }
+    const semuaDipilih = $derived(antrian.length > 0 && antrian.every((l) => dipilih.includes(l.id)));
+    const pilih = (id) => (dipilih = dipilih.includes(id) ? dipilih.filter((x) => x !== id) : [...dipilih, id]);
+    const pilihSemua = () => (dipilih = semuaDipilih ? [] : antrian.map((l) => l.id));
+    const bukaMassal = (hasil) => (massal = { leads: antrian.filter((l) => dipilih.includes(l.id)), hasil });
+
+    // Antrian berubah (filter/simpan): buang pilihan yang sudah tidak ada.
+    $effect(() => {
+        const ada = new Set(antrian.map((l) => l.id));
+        if (dipilih.some((id) => !ada.has(id))) dipilih = dipilih.filter((id) => ada.has(id));
+    });
+
     const kembalikan = () => {
         processing = true;
 
@@ -132,10 +146,30 @@
     </div>
 
     {#if tab === 'antrian'}
+        {#if dipilih.length > 0 && can($page, MENU, 'create')}
+            <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-brand-50/60 px-4 py-2.5">
+                <span class="text-sm font-medium text-slate-700">{t(':jumlah dipilih', { jumlah: dipilih.length })}</span>
+                <div class="ml-auto flex flex-wrap gap-2">
+                    <AppButton size="sm" variant="ghost" onclick={() => (dipilih = [])}>{t('Batal pilih')}</AppButton>
+                    <AppButton size="sm" variant="danger" icon="close" onclick={() => bukaMassal(opsi.hasil?.[1] ?? 'Tidak Lulus')}>
+                        {t('Tidak Lulus (:jumlah)', { jumlah: dipilih.length })}
+                    </AppButton>
+                    <AppButton size="sm" icon="check" onclick={() => bukaMassal(opsi.hasil?.[0] ?? 'Lulus')}>
+                        {t('Luluskan (:jumlah)', { jumlah: dipilih.length })}
+                    </AppButton>
+                </div>
+            </div>
+        {/if}
+
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                     <tr>
+                        {#if can($page, MENU, 'create')}
+                            <th class="w-10 px-4 py-3">
+                                <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" checked={semuaDipilih} onchange={pilihSemua} aria-label={t('Pilih semua')} />
+                            </th>
+                        {/if}
                         <th class="px-4 py-3">{t('Calon Siswa')}</th>
                         <th class="px-4 py-3">{t('Asal')}</th>
                         <th class="px-4 py-3">{t('Batch')}</th>
@@ -146,7 +180,12 @@
 
                 <tbody class="divide-y divide-slate-100">
                     {#each antrian as lead (lead.id)}
-                        <tr class="transition hover:bg-slate-50/60">
+                        <tr class="transition hover:bg-slate-50/60 {dipilih.includes(lead.id) ? 'bg-brand-50/40' : ''}">
+                            {#if can($page, MENU, 'create')}
+                                <td class="px-4 py-3">
+                                    <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" checked={dipilih.includes(lead.id)} onchange={() => pilih(lead.id)} aria-label={t('Pilih :nama', { nama: lead.nama_calon })} />
+                                </td>
+                            {/if}
                             <td class="px-4 py-3">
                                 <p class="font-medium text-slate-800">{lead.nama_calon}</p>
                                 <p class="text-xs text-slate-500">{lead.kontak ?? t('Tanpa kontak')}</p>
@@ -281,6 +320,17 @@
 <p class="mt-3 text-xs text-slate-500">
     {t('Mencatat hasil "Lulus" otomatis mengubah status calon siswa jadi "Lulus Psikotes", dan "Tidak Lulus" mengubahnya jadi "Tidak Lanjut". Marketing tidak bisa menyetel status itu sendiri.')}
 </p>
+
+<PsikotesFormModal
+    show={Boolean(massal)}
+    leads={massal?.leads ?? []}
+    hasilAwal={massal?.hasil ?? ''}
+    {opsi}
+    onclose={() => {
+        massal = null;
+        dipilih = [];
+    }}
+/>
 
 <PsikotesFormModal
     show={Boolean(mencatat) || Boolean(mengubah)}

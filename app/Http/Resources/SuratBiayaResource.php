@@ -26,6 +26,12 @@ class SuratBiayaResource extends JsonResource
             'batch' => $this->batch,
             'skema' => $this->skema_pembayaran,
 
+            // Surat per pengumuman psikotes: label (batch · tanggal psikotes),
+            // nomor pengumuman HR, dan daftar siswa yang lulus di dalamnya.
+            'penerima' => $this->label(),
+            'nomor_pengumuman' => $this->pengumuman?->nomor_surat,
+            'peserta' => $this->peserta(),
+
             'nomor_surat' => $this->nomor_surat,
             'tanggal_surat' => $this->tanggal_surat?->translatedFormat('d M Y'),
             'tanggal_surat_input' => $this->tanggal_surat?->format('Y-m-d'),

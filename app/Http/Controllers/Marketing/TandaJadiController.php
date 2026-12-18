@@ -9,10 +9,12 @@ use App\Http\Requests\Marketing\TandaJadiRequest;
 use App\Models\Lead;
 use App\Models\TandaJadi;
 use App\Services\ActivityLogger;
+use App\Services\CalonSiswaNotifier;
 use App\Services\PembayaranService;
 use App\Services\PermissionService;
 use App\Support\MarketingOption;
 use App\Support\PembayaranOption;
+use App\Support\FilePreview;
 use App\Support\TandaJadiOption;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Tanda Jadi (Marketing) — pengganti sisi Marketing di TandaJadi.gs.
@@ -46,6 +48,7 @@ class TandaJadiController extends Controller
         private readonly ActivityLogger $logger,
         private readonly PembayaranService $pembayaran,
         private readonly PermissionService $permissions,
+        private readonly CalonSiswaNotifier $notifier,
     ) {}
 
     public function index(Request $request): Response
@@ -165,6 +168,8 @@ class TandaJadiController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        $this->notifier->tandaJadiDiinput($tandaJadi);
+
         $this->logger->log(
             'created',
             "Input Tanda Jadi {$lead->nama_calon} sebesar ".number_format($nominal, 0, ',', '.'),
@@ -275,7 +280,7 @@ class TandaJadiController extends Controller
      * Marketing dan Finance sama-sama boleh membukanya: Marketing untuk
      * memastikan yang diunggah benar, Finance untuk memverifikasi.
      */
-    public function bukti(Request $request, TandaJadi $tandaJadi): StreamedResponse
+    public function bukti(Request $request, TandaJadi $tandaJadi): HttpResponse
     {
         $boleh = $this->permissions->allows($request->user(), self::MODULE, 'view')
             || $this->permissions->allows($request->user(), 'finance-tanda-jadi', 'view');
@@ -285,9 +290,15 @@ class TandaJadiController extends Controller
         $path = $tandaJadi->pathBukti();
 
         abort_if($path === null, 404, 'Bukti belum diunggah.');
+
+        // Data impor portal lama menyimpan tautan Google Drive, bukan berkas.
+        if (FilePreview::tautan($path)) {
+            return redirect()->away($path);
+        }
         abort_unless(Storage::exists($path), 404, 'Berkas bukti tidak ditemukan di penyimpanan.');
 
-        return Storage::download($path, $tandaJadi->nama_file_bukti ?: basename($path));
+        // Foto/PDF dibuka di tab browser (inline), bukan diunduh.
+        return FilePreview::response($path, $tandaJadi->nama_file_bukti ?: basename($path));
     }
 
     /**

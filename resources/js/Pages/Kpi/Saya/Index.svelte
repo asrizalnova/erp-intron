@@ -16,17 +16,25 @@
         perluDinilaiPimpinan = [],
         timSaya = [],
         opsi = {},
+        // Disematkan di Resume KPI (Direktur & Manajer): tanpa judul halaman dan
+        // tanpa tab "Evaluasi Saya"; skor dikirim ke rute Resume KPI.
+        tersemat = false,
+        urlSkor = '/kpi/saya',
     } = $props();
 
+    // Di KPI Staff (Direktur & Manajer) cukup satu daftar: semua KPI yang perlu
+    // dinilai, baik sebagai atasan maupun pimpinan.
     const tabs = $derived(
-        [
+        tersemat
+            ? [{ kunci: 'nilai', label: 'Perlu Saya Nilai', data: [...perluDinilaiAtasan, ...perluDinilaiPimpinan] }]
+            : [
             { kunci: 'saya', label: 'Evaluasi Saya', data: evaluasiSaya },
             { kunci: 'atasan', label: 'Perlu Saya Nilai', data: perluDinilaiAtasan },
             { kunci: 'pimpinan', label: 'Penilaian Pimpinan', data: perluDinilaiPimpinan },
         ].filter((t) => t.kunci === 'saya' || t.data.length > 0),
     );
 
-    let tab = $state('saya');
+    let tab = $state(tersemat ? 'nilai' : 'saya');
     let dibuka = $state(null);
 
     // Nilai form per evaluasi: { [idEvaluasi]: { [idSkor]: { skor, realisasi } } }
@@ -77,7 +85,7 @@
         }));
 
         router.put(
-            `/kpi/saya/${ev.id}/skor`,
+            `${urlSkor}/${ev.id}/skor`,
             { skor: payload },
             {
                 preserveScroll: true,
@@ -103,13 +111,15 @@
 </script>
 
 <svelte:head>
-    <title>{t('KPI Saya')} - ERP Intron</title>
+    {#if !tersemat}<title>{t('KPI Saya')} - ERP Intron</title>{/if}
 </svelte:head>
 
-<PageHeader
-    title="KPI Saya"
-    description="Penilaian kinerja kamu, dan penilaian yang menunggu giliranmu."
-/>
+{#if !tersemat}
+    <PageHeader
+        title="KPI Saya"
+        description="Penilaian kinerja kamu, dan penilaian yang menunggu giliranmu."
+    />
+{/if}
 
 {#if timSaya.length}
     <!-- Bawahan langsung: menjelaskan kenapa seseorang belum bisa dinilai -->
@@ -146,7 +156,12 @@
                                     <button
                                         type="button"
                                         class="font-medium text-brand-600 hover:text-brand-700"
-                                        onclick={() => (tab = 'atasan')}
+                                        onclick={() => {
+                                            // Langsung buka popup penilaian, sama seperti ikon mata.
+                                            tab = tersemat ? 'nilai' : 'atasan';
+                                            const ev = perluDinilaiAtasan.find((e) => e.id === b.evaluasi_id);
+                                            if (ev) buka(ev);
+                                        }}
                                     >
                                         {b.tindakan} {t('Buka')} →
                                     </button>
@@ -417,7 +432,7 @@
 {#if daftar.length === 0}
     <EmptyState
         icon="chartColumn"
-        title="Belum ada evaluasi"
+        title={tersemat ? 'Tidak ada KPI yang perlu dinilai' : 'Belum ada evaluasi'}
         description={tab === 'saya'
             ? 'HR belum membuat periode evaluasi KPI untuk kamu.'
             : 'Tidak ada evaluasi yang menunggu penilaianmu.'}

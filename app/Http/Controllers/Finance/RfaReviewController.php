@@ -12,6 +12,7 @@ use App\Http\Resources\RfaResource;
 use App\Models\RfaKategoriBiaya;
 use App\Models\RfaPengajuan;
 use App\Services\ActivityLogger;
+use App\Services\RfaNotifier;
 use App\Support\Excel;
 use App\Support\LampiranPdf;
 use App\Support\RfaOption;
@@ -43,7 +44,10 @@ class RfaReviewController extends Controller
 
     private const MODULE = 'rfa-review';
 
-    public function __construct(private readonly ActivityLogger $logger) {}
+    public function __construct(
+        private readonly ActivityLogger $logger,
+        private readonly RfaNotifier $notifier,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -223,6 +227,8 @@ class RfaReviewController extends Controller
             'catatan_finance' => $request->validated('catatan'),
         ]);
 
+        $this->notifier->perluPersetujuanDirektur($rfa);
+
         $this->logger->log('approved', "ACC Finance RFA \"{$rfa->nama_proyek}\" ({$rfa->form_no})", self::MODULE, $rfa);
 
         return back()->with('success', __('RFA ":nama_proyek" di-ACC, lanjut ke tahap Direktur.', ['nama_proyek' => $rfa->nama_proyek]));
@@ -268,6 +274,8 @@ class RfaReviewController extends Controller
             'dicairkan_oleh' => $request->user()->username,
             'catatan_pencairan' => $request->validated('catatan'),
         ]);
+
+        $this->notifier->danaDicairkan($rfa);
 
         $this->logger->log('updated', "Cairkan dana RFA \"{$rfa->nama_proyek}\" ({$rfa->form_no})", self::MODULE, $rfa);
 

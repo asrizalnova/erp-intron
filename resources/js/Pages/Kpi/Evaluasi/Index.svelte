@@ -16,9 +16,10 @@
     import { can } from '../../../lib/permissions.js';
     import { t } from '../../../lib/i18n.js';
 
-    let { evaluasi, filters = {}, opsi = {} } = $props();
+    // tersemat: tampil sebagai tab "Daftar Evaluasi" di Resume KPI (Direktur & Manajer).
+    let { evaluasi, filters = {}, opsi = {}, tersemat = false, urlDasar = '/kpi/evaluasi', kueriTambahan = {} } = $props();
 
-    const MENU = 'kpi-indikator';
+    const MENU = 'kpi-evaluasi';
 
     let showForm = $state(false);
     let deleting = $state(null);
@@ -26,8 +27,8 @@
 
     const ubah = (kunci, nilai) => {
         router.get(
-            '/kpi/evaluasi',
-            { ...filters, [kunci]: nilai },
+            urlDasar,
+            { ...kueriTambahan, ...filters, [kunci]: nilai },
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -68,19 +69,21 @@
 </script>
 
 <svelte:head>
-    <title>{t('Evaluasi KPI')} - ERP Intron</title>
+    {#if !tersemat}<title>{t('Evaluasi KPI')} - ERP Intron</title>{/if}
 </svelte:head>
 
-<PageHeader
-    title="Evaluasi KPI"
-    description="Buat dan pantau periode evaluasi KPI seluruh karyawan."
->
-    {#snippet actions()}
-        {#if can($page, MENU, 'create')}
-            <AppButton icon="plus" onclick={() => (showForm = true)}>{t('Buat Evaluasi')}</AppButton>
-        {/if}
-    {/snippet}
-</PageHeader>
+{#if !tersemat}
+    <PageHeader
+        title="Evaluasi KPI"
+        description="Buat dan pantau periode evaluasi KPI seluruh karyawan."
+    >
+        {#snippet actions()}
+            {#if can($page, MENU, 'create')}
+                <AppButton icon="plus" onclick={() => (showForm = true)}>{t('Buat Evaluasi')}</AppButton>
+            {/if}
+        {/snippet}
+    </PageHeader>
+{/if}
 
 <div class="card mb-5 flex flex-wrap gap-3 p-4">
     <SelectInput

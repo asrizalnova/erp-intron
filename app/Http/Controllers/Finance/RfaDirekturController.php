@@ -10,6 +10,7 @@ use App\Http\Requests\Finance\RfaKeputusanRequest;
 use App\Http\Resources\RfaResource;
 use App\Models\RfaPengajuan;
 use App\Services\ActivityLogger;
+use App\Services\RfaNotifier;
 use App\Support\RfaOption;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,7 +36,10 @@ class RfaDirekturController extends Controller
 
     private const MODULE = 'rfa-direktur';
 
-    public function __construct(private readonly ActivityLogger $logger) {}
+    public function __construct(
+        private readonly ActivityLogger $logger,
+        private readonly RfaNotifier $notifier,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -86,6 +90,8 @@ class RfaDirekturController extends Controller
             'direktur_diproses_oleh' => $request->user()->username,
             'catatan_direktur' => $request->validated('catatan'),
         ]);
+
+        $this->notifier->disetujuiDirektur($rfa);
 
         $this->logger->log('approved', "Setujui RFA \"{$rfa->nama_proyek}\" ({$rfa->form_no})", self::MODULE, $rfa);
 

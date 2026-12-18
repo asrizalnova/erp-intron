@@ -244,7 +244,7 @@
 <Modal show={Boolean(catat)} title={t('Catat Pembayaran')} subtitle={catat ? `${catat.nama_calon} · ${t('Sisa')} ${rupiah(catat.sisa)}` : ''} maxWidth="lg" onclose={() => (catat = null)}>
     <form class="space-y-4" onsubmit={simpan}>
         <InputGroup label="Jumlah Bayar (Rp)" error={errors.jumlah} hint="Otomatis dibagi ke tahap tagihan yang belum lunas, berurutan." required>
-            <TextInput type="number" value={form.jumlah} oninput={(v) => (form.jumlah = v)} invalid={Boolean(errors.jumlah)} />
+            <TextInput type="rupiah" value={form.jumlah} oninput={(v) => (form.jumlah = v)} invalid={Boolean(errors.jumlah)} />
         </InputGroup>
         <InputGroup label="Metode" error={errors.metode} required>
             <SelectInput value={form.metode} options={(opsi.metode ?? []).map((m) => ({ value: m, label: m }))} onchange={(v) => (form.metode = v)} />

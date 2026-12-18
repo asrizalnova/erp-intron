@@ -63,6 +63,7 @@ class TandaJadiRequest extends FormRequest
             'jumlah.min' => 'Nominal harus lebih dari 0.',
             'tanggal_transfer.before_or_equal' => 'Tanggal transfer tidak boleh di masa depan.',
             'bukti.required' => 'Bukti transfer wajib diunggah.',
+            'bukti.uploaded' => 'Bukti gagal diunggah. Biasanya karena berkasnya terlalu besar; maksimal '.(TandaJadiOption::MAKS_BUKTI_KB / 1024).' MB.',
             'bukti.max' => 'Ukuran bukti maksimal '.(TandaJadiOption::MAKS_BUKTI_KB / 1024).' MB.',
             'bukti.mimes' => 'Bukti harus berupa foto (JPG, PNG, WebP) atau PDF.',
             'bukti.extensions' => 'Bukti harus berupa foto (JPG, PNG, WebP) atau PDF.',

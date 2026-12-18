@@ -13,6 +13,7 @@ use App\Models\RfaPengajuan;
 use App\Services\ActivityLogger;
 use App\Services\PenomoranService;
 use App\Services\PermissionService;
+use App\Services\RfaNotifier;
 use App\Support\FilePreview;
 use App\Support\RfaOption;
 use Illuminate\Http\RedirectResponse;
@@ -45,6 +46,7 @@ class RfaSayaController extends Controller
         private readonly ActivityLogger $logger,
         private readonly PenomoranService $penomoran,
         private readonly PermissionService $permissions,
+        private readonly RfaNotifier $notifier,
     ) {}
 
     public function index(Request $request): Response
@@ -152,6 +154,8 @@ class RfaSayaController extends Controller
         }
 
         $this->simpanBukti($request, $pengajuan);
+
+        $this->notifier->perluReviewFinance($pengajuan);
 
         $this->logger->log(
             'created',

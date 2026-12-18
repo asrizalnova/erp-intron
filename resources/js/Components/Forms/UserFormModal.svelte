@@ -24,6 +24,7 @@
         role_id: '',
         division_id: '',
         is_active: true,
+        tanpa_kpi: false,
         joined_at: '',
     });
 
@@ -72,6 +73,7 @@
                       role_id: user.role_id ?? '',
                       division_id: user.division_id ?? '',
                       is_active: Boolean(user.is_active),
+                      tanpa_kpi: Boolean(user.tanpa_kpi),
                       joined_at: user.joined_at ?? '',
                   }
                 : blankData();
@@ -250,6 +252,17 @@
                 description="Akun non-aktif tidak bisa login ke sistem."
             />
         </div>
+
+        {#if isSuperAdmin($page)}
+            <div class="rounded-xl border border-slate-200 p-4">
+                <ToggleInput
+                    checked={data.tanpa_kpi}
+                    onchange={(value) => (data.tanpa_kpi = value)}
+                    label="Sembunyikan dari KPI"
+                    description="Pengguna ini tidak dinilai KPI (mis. Manajer): tidak muncul di daftar Tim Saya atasan dan tidak bisa dibuatkan evaluasi KPI."
+                />
+            </div>
+        {/if}
     </form>
 
     {#snippet footer()}

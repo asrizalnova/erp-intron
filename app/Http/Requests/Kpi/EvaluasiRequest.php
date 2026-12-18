@@ -21,7 +21,8 @@ class EvaluasiRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'username' => ['required', 'string', Rule::exists('system_users', 'username')->where('is_active', true)],
+            // Pengguna yang KPI-nya disembunyikan Superadmin tidak bisa dibuatkan evaluasi.
+            'username' => ['required', 'string', Rule::exists('system_users', 'username')->where('is_active', true)->where('tanpa_kpi', false)],
 
             // Atasan penilai WAJIB diisi. Kolomnya NOT NULL, dan tanpa atasan
             // alur tiga tahap tidak bisa jalan: evaluasi akan mentok selamanya
@@ -59,7 +60,7 @@ class EvaluasiRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'username.exists' => 'Karyawan ini tidak terdaftar atau akunnya nonaktif.',
+            'username.exists' => 'Karyawan ini tidak terdaftar, akunnya nonaktif, atau KPI-nya disembunyikan Superadmin.',
             'atasan_username.exists' => 'Atasan penilai tidak terdaftar atau akunnya nonaktif.',
             'batas_mandiri.after' => 'Batas waktu Evaluasi Mandiri harus di waktu yang akan datang.',
             'atasan_username.different' => 'Atasan penilai tidak boleh orang yang sama dengan karyawan yang dinilai.',

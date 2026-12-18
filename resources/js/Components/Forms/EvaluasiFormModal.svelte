@@ -104,7 +104,7 @@
         <InputGroup label="Karyawan" error={errors.username} required>
             <SelectInput
                 value={data.username}
-                options={karyawan.map((k) => ({
+                options={karyawan.filter((k) => !k.tanpa_kpi).map((k) => ({
                     value: k.username,
                     label: k.jabatan ? `${k.nama} (${k.jabatan})` : `${k.nama} (${t('belum ada jabatan')})`,
                 }))}

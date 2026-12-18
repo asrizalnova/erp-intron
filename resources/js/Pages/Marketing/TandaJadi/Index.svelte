@@ -255,6 +255,8 @@
                     {#if b.ada_bukti}
                         <a
                             href={`/marketing/tanda-jadi/bukti/${b.record_id}`}
+                            target="_blank"
+                            rel="noopener"
                             class="mt-1 inline-block text-brand-600 underline-offset-2 hover:underline"
                         >
                             Buka bukti transfer
@@ -264,13 +266,13 @@
                     {#if b.boleh_ubah && (can($page, MENU, 'update') || can($page, MENU, 'delete'))}
                         <div class="mt-2 flex gap-2">
                             {#if can($page, MENU, 'update')}
-                                <AppButton size="sm" variant="secondary" icon="pencil" onclick={() => { dibuka = null; buka(b, true); }}>
+                                <AppButton size="sm" variant="secondary" icon="pencil" onclick={() => { buka(b, true); dibuka = null; }}>
                                     {t('Ubah')}
                                 </AppButton>
                             {/if}
 
                             {#if can($page, MENU, 'delete')}
-                                <AppButton size="sm" variant="ghost" icon="trash" onclick={() => { dibuka = null; deleting = b; }}>
+                                <AppButton size="sm" variant="ghost" icon="trash" onclick={() => { deleting = b; dibuka = null; }}>
                                     {t('Hapus')}
                                 </AppButton>
                             {/if}
@@ -286,7 +288,7 @@
             {/if}
 
             {#if b.boleh_input && can($page, MENU, 'create')}
-                <AppButton icon="plus" onclick={() => { dibuka = null; buka(b, false); }}>
+                <AppButton icon="plus" onclick={() => { buka(b, false); dibuka = null; }}>
                     {b.record_id ? 'Input Ulang' : 'Input Tanda Jadi'}
                 </AppButton>
             {/if}

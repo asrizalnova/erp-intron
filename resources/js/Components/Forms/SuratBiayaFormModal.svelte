@@ -86,7 +86,7 @@
 <Modal
     {show}
     title={mengubah ? 'Ubah Draft Surat Biaya' : 'Buat Surat Biaya'}
-    subtitle={mengubah ? item.nama_calon : 'Rincian biayanya diambil otomatis dari skema pembayaran siswa.'}
+    subtitle={mengubah ? item.penerima : 'Rincian biayanya diambil otomatis dari Setelan Biaya.'}
     maxWidth="2xl"
     {onclose}
 >

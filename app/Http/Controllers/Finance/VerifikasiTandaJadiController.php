@@ -9,6 +9,7 @@ use App\Http\Requests\Finance\VerifikasiTandaJadiRequest;
 use App\Http\Resources\TandaJadiResource;
 use App\Models\TandaJadi;
 use App\Services\ActivityLogger;
+use App\Services\CalonSiswaNotifier;
 use App\Services\PembayaranService;
 use App\Support\PembayaranOption;
 use App\Support\TandaJadiOption;
@@ -42,6 +43,7 @@ class VerifikasiTandaJadiController extends Controller
     public function __construct(
         private readonly ActivityLogger $logger,
         private readonly PembayaranService $pembayaran,
+        private readonly CalonSiswaNotifier $notifier,
     ) {}
 
     public function index(Request $request): Response
@@ -126,6 +128,8 @@ class VerifikasiTandaJadiController extends Controller
         } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        $this->notifier->tandaJadiDiverifikasi($tandaJadi->fresh(), $aksi);
 
         $this->logger->log(
             $aksi === TandaJadiOption::AKSI_TOLAK ? 'rejected' : 'approved',

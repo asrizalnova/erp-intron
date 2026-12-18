@@ -194,7 +194,7 @@ final class AkademikOption
             self::SISWA_MENUNGGU => 'amber',
             self::SISWA_PELATIHAN => 'green',
             self::SISWA_CUTI => 'sky',
-            self::SISWA_LULUS => 'brand',
+            self::SISWA_LULUS => 'green',
             self::SISWA_KELUAR => 'red',
             self::HADIR => 'green',
             self::TERLAMBAT => 'amber',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Http\Controllers\Marketing\TandaJadiController;
+use App\Models\KpiEvaluasi;
 use App\Models\Lead;
 use App\Models\Siswa;
 use App\Models\LpjLaporan;
@@ -15,6 +16,7 @@ use App\Models\TandaJadi;
 use App\Models\TodoHarian;
 use App\Models\User;
 use App\Support\AkademikOption;
+use App\Support\KpiOption;
 use App\Support\LpjOption;
 use App\Support\MarketingOption;
 use App\Support\PsikotesOption;
@@ -85,6 +87,32 @@ class MenuBadgeService
                 ->whereDoesntHave('lpj', fn ($q) => $q->aktif())
                 ->count(),
             'todolist' => fn () => TodoHarian::query()->milik($user->username)->aktif()->count(),
+
+            // KPI: staf -> di KPI Saya, KPI yang perlu diisi (penilaian mandiri, plus
+            // menilai tim kalau dia atasan). Direktur & Manajer -> di Resume KPI,
+            // KPI yang perlu dinilai. Superadmin tidak diberi angka.
+            'kpi-saya' => fn () => $this->pimpinan($user) ? 0 : $this->kpiPerluDitangani($user),
+            'kpi-resume' => fn () => $this->pimpinan($user) ? $this->kpiPerluDitangani($user) : 0,
         ];
+    }
+
+    private function pimpinan(User $user): bool
+    {
+        return in_array($user->role?->slug, ['direktur', 'manajer'], true);
+    }
+
+    private function kpiPerluDitangani(User $user): int
+    {
+        if ($user->isSuperAdmin()) {
+            return 0;
+        }
+
+        $menilaiTim = KpiEvaluasi::query()->menungguAtasan($user->username)->count();
+
+        if ($this->pimpinan($user)) {
+            return $menilaiTim + KpiEvaluasi::query()->menungguPimpinan()->count();
+        }
+
+        return $menilaiTim + KpiEvaluasi::query()->milik($user->username)->where('status', KpiOption::MENUNGGU_MANDIRI)->count();
     }
 }

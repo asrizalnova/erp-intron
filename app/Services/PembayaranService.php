@@ -133,17 +133,35 @@ class PembayaranService
         $setelan ??= $this->setelan();
         $skema = (string) $lead->skema_pembayaran;
 
-        // Skema kosong/tidak dikenal tetap ditagih Tanda Jadi & Uang Seragam bawaan.
-        $tandaJadi = $this->hargaInti(PembayaranOption::KUNCI_TANDA_JADI, $skema, $setelan) ?? $setelan[PembayaranOption::KUNCI_TANDA_JADI];
-        $uangSeragam = $this->hargaInti(PembayaranOption::KUNCI_UANG_SERAGAM, $skema, $setelan) ?? $setelan[PembayaranOption::KUNCI_UANG_SERAGAM];
+        // Skema kosong/tidak dikenal tetap ditagih Tanda Jadi & Uang Seragam
+        // bawaan. Skema 3 boleh dikosongkan di Setelan Biaya: kosong = tidak ditagih.
+        $bawaan = fn (string $kunci): float => $skema === 'Skema 3' ? 0.0 : $setelan[$kunci];
+        $tandaJadi = $this->hargaInti(PembayaranOption::KUNCI_TANDA_JADI, $skema, $setelan) ?? $bawaan(PembayaranOption::KUNCI_TANDA_JADI);
+        $uangSeragam = $this->hargaInti(PembayaranOption::KUNCI_UANG_SERAGAM, $skema, $setelan) ?? $bawaan(PembayaranOption::KUNCI_UANG_SERAGAM);
 
-        $tangga = [
+        $tangga = array_values(array_filter([
             ['jenis' => PembayaranOption::TANDA_JADI, 'jumlah' => $tandaJadi],
             ['jenis' => PembayaranOption::UANG_SERAGAM, 'jumlah' => $uangSeragam],
-        ];
+        ], fn (array $b): bool => $b['jumlah'] > 0));
 
-        if (in_array($skema, ['Skema 1', 'Skema 2'], true)) {
-            $sisa = max(0.0, (float) ($lead->biaya_pelatihan ?? 0) - $tandaJadi - $uangSeragam);
+        // Pembayaran saat Hari Orientasi (Setelan Biaya per skema).
+        $orientasi = (float) ($this->hargaInti(PembayaranOption::KUNCI_HARI_ORIENTASI, $skema, $setelan) ?? 0);
+
+        if ($orientasi > 0) {
+            $tangga[] = ['jenis' => PembayaranOption::HARI_ORIENTASI, 'jumlah' => $orientasi];
+        }
+
+        // Total biaya pelatihan: dari data siswa kalau diisi (aturan lama,
+        // Skema 1 & 2), selain itu dari Setelan Biaya per skema. Sisanya
+        // setelah Tanda Jadi, Uang Seragam, dan Hari Orientasi jadi tahap
+        // "Sisa Biaya Pelatihan".
+        $totalSiswa = (float) ($lead->biaya_pelatihan ?? 0);
+        $total = $totalSiswa > 0 && in_array($skema, ['Skema 1', 'Skema 2'], true)
+            ? $totalSiswa
+            : (float) ($this->hargaInti(PembayaranOption::KUNCI_TOTAL_BIAYA_PELATIHAN, $skema, $setelan) ?? 0);
+
+        if ($total > 0) {
+            $sisa = max(0.0, $total - $tandaJadi - $uangSeragam - $orientasi);
 
             if ($sisa > 0) {
                 $tangga[] = ['jenis' => PembayaranOption::SISA_BIAYA_PELATIHAN, 'jumlah' => $sisa];

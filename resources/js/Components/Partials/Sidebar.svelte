@@ -19,6 +19,19 @@
     } = $props();
 
     const navigation = $derived($page.props?.navigation ?? []);
+
+    // Direktur & Manajer: menu sendiri sebagai daftar datar, lalu menu tiap
+    // divisi dikumpulkan di bagian "Lihat sebagai divisi" (bisa dibuka-tutup).
+    const GRUP_DIVISI = ['marketing-grup', 'hr-grup', 'administrasi-grup', 'akademik-grup', 'jobmatching-grup', 'finance-grup', 'ga-grup'];
+    const isPimpinan = $derived(['direktur', 'manajer'].includes($page.props?.auth?.user?.role?.slug));
+    const menuPimpinan = $derived(
+        navigation
+            .filter((item) => !GRUP_DIVISI.includes(item.slug))
+            .flatMap((item) => (item.children?.length ? item.children : [item]))
+            // Untuk pimpinan, Resume KPI berisi penilaian KPI staf: namanya "KPI Staff".
+            .map((item) => (item.slug === 'kpi-resume' ? { ...item, name: 'KPI Staff' } : item)),
+    );
+    const menuDivisi = $derived(navigation.filter((item) => GRUP_DIVISI.includes(item.slug) && item.children?.length));
     const appName = $derived($page.props?.app?.name ?? 'ERP Intron');
 
     // Deteksi role Superadmin dari data user Inertia.
@@ -125,6 +138,29 @@
             </p>
         {/if}
 
+        {#if isPimpinan}
+            <ul class="space-y-1">
+                {#each menuPimpinan as item (item.id)}
+                    <SidebarItem {item} onnavigate={() => onclose?.()} {collapsed} />
+                {/each}
+            </ul>
+
+            {#if menuDivisi.length}
+                {#if collapsed}
+                    <div class="mx-2 my-3 border-t border-white/10"></div>
+                {:else}
+                    <p class="mt-5 mb-2 border-t border-white/10 px-3 pt-4 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                        {t('Lihat sebagai divisi')}
+                    </p>
+                {/if}
+                <ul class="space-y-1">
+                    {#each menuDivisi as item (item.id)}
+                        <!-- isSuperAdmin = tampil sebagai grup yang bisa dibuka-tutup -->
+                        <SidebarItem {item} onnavigate={() => onclose?.()} isSuperAdmin={true} {collapsed} />
+                    {/each}
+                </ul>
+            {/if}
+        {:else}
         <ul class="space-y-1">
             {#each navigation as item, i (item.id)}
                 <SidebarItem
@@ -136,6 +172,7 @@
                 />
             {/each}
         </ul>
+        {/if}
 
         {#if navigation.length === 0 && !collapsed}
             <p class="px-3 text-xs text-slate-400">

@@ -133,6 +133,8 @@
                             {#if t.ada_bukti}
                                 <a
                                     href={`/marketing/tanda-jadi/bukti/${t.id}`}
+                                    target="_blank"
+                                    rel="noopener"
                                     class="text-xs text-brand-600 underline-offset-2 hover:underline"
                                 >
                                     Buka bukti

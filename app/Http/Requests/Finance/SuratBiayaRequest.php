@@ -18,15 +18,7 @@ class SuratBiayaRequest extends FormRequest
      */
     public function rules(): array
     {
-        // Saat mengubah draft, siswanya tidak boleh dipindah: surat sudah
-        // menempel ke satu orang dan nama di dalamnya sudah disnapshot.
-        $membuat = $this->route('suratBiaya') === null;
-
         return [
-            'lead_id' => $membuat
-                ? ['required', 'integer', 'exists:marketing_leads,id']
-                : ['nullable'],
-
             'tanggal_surat' => ['required', 'date'],
 
             // Batas bayar boleh kosong (surat tanpa tenggat), tapi kalau

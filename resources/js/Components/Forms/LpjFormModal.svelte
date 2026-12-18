@@ -218,7 +218,7 @@
 
                             <InputGroup label="Nominal" error={errorBaris(i, 'nominal')} required>
                                 <TextInput
-                                    type="number"
+                                    type="rupiah"
                                     value={baris.nominal}
                                     oninput={(value) => (baris.nominal = value)}
                                     placeholder="150000"
@@ -256,7 +256,7 @@
                                     error={errorBaris(i, 'bukti')}
                                     hint={baris.bukti_nama
                                         ? t('Tersimpan: :nama. Pilih berkas baru untuk mengganti.', { nama: baris.bukti_nama })
-                                        : 'Opsional. PDF, gambar, Word, atau Excel, maks 5 MB.'}
+                                        : 'PDF, gambar, Word, atau Excel, maks 5 MB.'}
                                 >
                                     <input
                                         type="file"

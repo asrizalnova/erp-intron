@@ -71,6 +71,7 @@ class RoleIntronSeeder extends Seeder
     /** Hak akses per role: slug role => [slug menu => daftar aksi]. */
     private const IZIN = [
         'admin' => [
+            'administrasi-dashboard' => ['view'],
             'administrasi' => ['view', 'create', 'update', 'delete', 'export'],
             'administrasi-grup' => ['view'],
             'kpi-grup' => ['view'],
@@ -106,13 +107,16 @@ class RoleIntronSeeder extends Seeder
             'todolist' => ['view', 'create', 'update'],
         ],
         'direktur' => [
+            'dashboard-eksekutif' => ['view'],
+            'marketing-dashboard' => ['view'],
+            'administrasi-dashboard' => ['view'],
             'finance-dashboard' => ['view'],
             'ga-inventaris' => ['view', 'approve'], // persetujuan pengajuan pembelian GA
             'finance-grup' => ['view'],
             'kpi-grup' => ['view'],
-            'kpi-resume' => ['view', 'export'],
+            // Resume KPI = gabungan Penilaian + Daftar Evaluasi + Resume (tanpa KPI Saya).
             // approve = boleh mengisi tahap Evaluasi Pimpinan.
-            'kpi-saya' => ['view', 'create', 'update', 'approve'],
+            'kpi-resume' => ['view', 'export', 'approve'],
             'lpj-saya' => ['view', 'create', 'update'],
             'progres' => ['view', 'export'],
             'rfa-direktur' => ['view', 'update', 'export', 'approve'],
@@ -218,8 +222,11 @@ class RoleIntronSeeder extends Seeder
             'todolist' => ['view', 'create', 'update'],
         ],
         'manajer' => [
+            'dashboard-eksekutif' => ['view'],
+            'marketing-dashboard' => ['view'],
+            'administrasi-dashboard' => ['view'],
             'kpi-grup' => ['view'],
-            'kpi-saya' => ['view', 'create', 'update'],
+            'kpi-resume' => ['view'],
             'lpj-saya' => ['view', 'create', 'update'],
             'progres' => ['view', 'export'],
             'rfa-grup' => ['view'],

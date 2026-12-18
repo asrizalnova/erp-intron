@@ -431,7 +431,7 @@
                     <TextInput type="number" value={formPengajuan.jumlah} oninput={(v) => (formPengajuan.jumlah = v)} invalid={Boolean(errors.jumlah)} />
                 </InputGroup>
                 <InputGroup label="Estimasi harga total" error={errors.estimasi_harga} hint="Opsional, dalam Rupiah">
-                    <TextInput type="number" value={formPengajuan.estimasi_harga} oninput={(v) => (formPengajuan.estimasi_harga = v)} invalid={Boolean(errors.estimasi_harga)} />
+                    <TextInput type="rupiah" value={formPengajuan.estimasi_harga} oninput={(v) => (formPengajuan.estimasi_harga = v)} invalid={Boolean(errors.estimasi_harga)} />
                 </InputGroup>
                 <InputGroup label="Untuk / peminta" error={errors.peminta}>
                     <TextInput value={formPengajuan.peminta} oninput={(v) => (formPengajuan.peminta = v)} placeholder="Divisi / nama" />

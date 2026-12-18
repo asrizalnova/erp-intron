@@ -231,7 +231,7 @@
             </div>
         </InputGroup>
         <InputGroup label="Jumlah (Rp)" error={errors.jumlah} required>
-            <TextInput type="number" value={form.jumlah} oninput={(v) => (form.jumlah = v)} invalid={Boolean(errors.jumlah)} />
+            <TextInput type="rupiah" value={form.jumlah} oninput={(v) => (form.jumlah = v)} invalid={Boolean(errors.jumlah)} />
         </InputGroup>
         <InputGroup label="Metode" error={errors.metode} required>
             <SelectInput value={form.metode} options={(opsi.metode ?? []).map((m) => ({ value: m, label: m }))} onchange={(v) => (form.metode = v)} />

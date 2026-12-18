@@ -6,72 +6,85 @@ namespace App\Services;
 
 use App\Models\Lead;
 use App\Models\SuratBiaya;
-use App\Support\MarketingOption;
+use App\Models\SuratHasilPsikotes;
 use App\Support\SuratBiayaOption;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Draft Surat Biaya dibuat otomatis untuk siswa Lulus Psikotes, jadi Finance
- * tidak perlu membuatnya satu per satu.
+ * Draft Surat Biaya dibuat otomatis, SATU PER Surat Pengumuman Hasil Psikotes
+ * dari HR (sama seperti portal lama): satu batch bisa punya beberapa kali
+ * psikotes, dan tiap pengumuman kelulusan mendapat satu surat biaya untuk
+ * siswa-siswa yang lulus di dalamnya.
  *
- * - Siswa lulus tanpa surat  -> dibuatkan draft (isi bawaan + tangga tagihan).
- * - Draft yang masih ada     -> rinciannya dihitung ulang dari setelan biaya
- *                               dan data siswa terbaru.
- * - Siswa tidak lulus lagi   -> draft-nya dihapus (yang sudah terbit tetap).
+ * - Pengumuman tanpa surat biaya -> dibuatkan draft (isi bawaan + rincian standar).
+ * - Draft yang masih ada         -> rinciannya dihitung ulang dari Setelan Biaya terbaru.
+ * - Draft lama per siswa (model sebelumnya) -> dihapus; yang sudah terbit tetap.
+ *
+ * Rincian di surat memakai biaya standar (Skema 1/2). Tagihan tiap siswa tetap
+ * mengikuti skema siswa masing-masing di Pembayaran Pelatihan.
  */
 class SuratBiayaOtomatis
 {
     private const SISTEM = 'sistem';
 
+    /** Skema yang biayanya dipakai di surat bersama. */
+    private const SKEMA_SURAT = 'Skema 1';
+
     public function __construct(private readonly PembayaranService $pembayaran) {}
 
-    /** Sinkronkan satu siswa, atau semua bila $lead null. */
-    public function sinkron(?Lead $lead = null): void
+    public function sinkron(): void
     {
-        $setelan = $this->pembayaran->setelan();
+        DB::transaction(function (): void {
+            // Draft model lama (satu per siswa) tidak dipakai lagi.
+            SuratBiaya::query()
+                ->where('status', SuratBiayaOption::DRAFT)
+                ->whereNull('surat_hasil_psikotes_id')
+                ->delete();
 
-        // Draft milik siswa yang tidak lagi Lulus Psikotes.
-        SuratBiaya::query()
-            ->where('status', SuratBiayaOption::DRAFT)
-            ->when($lead, fn ($q) => $q->where('lead_id', $lead->id))
-            ->whereHas('lead', fn ($q) => $q->where('status', '!=', MarketingOption::STATUS_LULUS_PSIKOTES))
-            ->delete();
+            $rincian = $this->rincianStandar();
 
-        // Draft yang ada: segarkan rincian biayanya. Draft yang belum pernah
-        // diubah Finance (masih milik "sistem") juga ikut memakai rekening &
-        // penandatangan bawaan terbaru dari SuratBiayaOption::bawaan().
-        SuratBiaya::query()
-            ->with('lead')
-            ->where('status', SuratBiayaOption::DRAFT)
-            ->when($lead, fn ($q) => $q->where('lead_id', $lead->id))
-            ->get()
-            ->each(fn (SuratBiaya $s) => $s->lead && $s->update([
-                ...$this->rincian($s->lead, $setelan),
-                'nama_calon' => $s->lead->nama_calon,
-                'batch' => $s->lead->batch,
-                'skema_pembayaran' => $s->lead->skema_pembayaran,
-                ...($s->dibuat_oleh === self::SISTEM ? $this->isiBawaan() : []),
-            ]));
+            // Draft yang ada: segarkan rinciannya. Draft yang belum pernah diubah
+            // Finance (masih milik "sistem") juga memakai rekening & penandatangan bawaan terbaru.
+            SuratBiaya::query()
+                ->where('status', SuratBiayaOption::DRAFT)
+                ->with('pengumuman')
+                ->get()
+                ->each(fn (SuratBiaya $s) => $s->update([
+                    ...$rincian,
+                    'batch' => $s->pengumuman?->batch ?? $s->batch,
+                    ...($s->dibuat_oleh === self::SISTEM ? $this->isiBawaan() : []),
+                ]));
 
-        // Siswa lulus yang belum punya surat sama sekali.
-        Lead::query()
-            ->where('status', MarketingOption::STATUS_LULUS_PSIKOTES)
-            ->when($lead, fn ($q) => $q->whereKey($lead->id))
-            ->whereDoesntHave('suratBiaya')
-            ->get()
-            ->each(function (Lead $l) use ($setelan): void {
-                SuratBiaya::create([
-                    ...$this->rincian($l, $setelan),
+            // Pengumuman yang belum punya surat biaya sama sekali.
+            SuratHasilPsikotes::query()
+                ->whereDoesntHave('surat_biaya')
+                ->get()
+                ->each(fn (SuratHasilPsikotes $p) => SuratBiaya::create([
+                    ...$rincian,
                     ...$this->isiBawaan(),
-                    'lead_id' => $l->id,
-                    'nama_calon' => $l->nama_calon,
-                    'batch' => $l->batch,
-                    'skema_pembayaran' => $l->skema_pembayaran,
+                    'surat_hasil_psikotes_id' => $p->id,
+                    'batch' => $p->batch,
                     'tanggal_surat' => now()->toDateString(),
                     'status' => SuratBiayaOption::DRAFT,
                     'dibuat_oleh' => self::SISTEM,
-                    'dibuat_nama' => 'Otomatis (Lulus Psikotes)',
-                ]);
-            });
+                    'dibuat_nama' => 'Otomatis (Pengumuman Psikotes)',
+                ]));
+        });
+    }
+
+    /**
+     * Rincian biaya standar untuk surat bersama, dari Setelan Biaya.
+     *
+     * @return array{rincian_json: array<int, array{jenis: string, jumlah: float}>, total_biaya: float}
+     */
+    public function rincianStandar(): array
+    {
+        $tangga = $this->pembayaran->tangga((new Lead)->forceFill(['skema_pembayaran' => self::SKEMA_SURAT]));
+
+        return [
+            'rincian_json' => array_map(fn (array $b): array => ['jenis' => $b['jenis'], 'jumlah' => round($b['jumlah'], 2)], $tangga),
+            'total_biaya' => round((float) array_sum(array_column($tangga, 'jumlah')), 2),
+        ];
     }
 
     /** @return array<string, string> */
@@ -82,19 +95,5 @@ class SuratBiayaOtomatis
         return array_map(fn ($v) => trim((string) $v), array_intersect_key($b, array_flip([
             'bank', 'nomor_rekening', 'nama_rekening', 'penandatangan_nama', 'penandatangan_jabatan', 'tembusan',
         ])));
-    }
-
-    /**
-     * @param  array<string, float>|null  $setelan
-     * @return array{rincian_json: array<int, array{jenis: string, jumlah: float}>, total_biaya: float}
-     */
-    public function rincian(Lead $lead, ?array $setelan = null): array
-    {
-        $tangga = $this->pembayaran->tangga($lead, $setelan);
-
-        return [
-            'rincian_json' => array_map(fn (array $b): array => ['jenis' => $b['jenis'], 'jumlah' => round($b['jumlah'], 2)], $tangga),
-            'total_biaya' => round((float) array_sum(array_column($tangga, 'jumlah')), 2),
-        ];
     }
 }

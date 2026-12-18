@@ -131,6 +131,14 @@ class MenuIntronSeeder extends Seeder
                 'sort_order' => 30,
                 'children' => [
                     [
+                        'name' => 'Dashboard',
+                        'slug' => 'administrasi-dashboard',
+                        'route' => 'administrasi.dashboard',
+                        'icon' => 'dashboard',
+                        'sort_order' => 0,
+                        'description' => 'Ringkasan kelengkapan dokumen siswa.',
+                    ],
+                    [
                         'name' => 'Kelengkapan Data Siswa',
                         'slug' => 'administrasi',
                         'route' => null,
@@ -529,6 +537,14 @@ class MenuIntronSeeder extends Seeder
                         'description' => 'Atur daftar Kode Dokumen yang dipakai mesin penomoran otomatis semua modul.',
                     ],
                 ],
+            ],
+            [
+                'name' => 'Dashboard Eksekutif',
+                'slug' => 'dashboard-eksekutif',
+                'route' => 'eksekutif.dashboard',
+                'icon' => 'dashboard',
+                'sort_order' => 2,
+                'description' => 'Pemantauan dan grafik semua divisi untuk Direktur & Manajer.',
             ],
             [
                 'name' => 'To Do List',

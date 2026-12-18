@@ -99,6 +99,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('permission:dashboard,view')
         ->name('dashboard');
 
+    // Dashboard Eksekutif: pemantauan semua divisi (Direktur & Manajer).
+    Route::get('eksekutif/dashboard', \App\Http\Controllers\EksekutifDashboardController::class)
+        ->middleware('permission:dashboard-eksekutif,view')
+        ->name('eksekutif.dashboard');
+
     // Profil akun sendiri, tidak perlu hak akses menu.
     Route::prefix('profil')->name('profile.')->controller(ProfileController::class)->group(function () {
         Route::get('/', 'edit')->name('edit');
@@ -199,7 +204,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Tanda Jadi: input bukti transfer siswa lulus psikotes
         Route::prefix('tanda-jadi')->name('tanda-jadi.')->controller(TandaJadiController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:marketing-tanda-jadi,view')->name('index');
-            Route::get('bukti/{tandaJadi}', 'bukti')->middleware('permission:marketing-tanda-jadi,view')->name('bukti');
+            Route::get('bukti/{tandaJadi}', 'bukti')->name('bukti'); // Hak akses dicek di controller: Marketing ATAU Finance (verifikasi) boleh membuka.
             Route::post('{lead}', 'store')->middleware('permission:marketing-tanda-jadi,create')->name('store');
             Route::put('input/{tandaJadi}', 'update')->middleware('permission:marketing-tanda-jadi,update')->name('update');
             Route::delete('input/{tandaJadi}', 'destroy')->middleware('permission:marketing-tanda-jadi,delete')->name('destroy');
@@ -224,6 +229,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('surat/{jenis}', [SuratPsikotesController::class, 'unduh'])
                 ->whereIn('jenis', ['undangan', 'pengumuman'])
                 ->middleware('permission:hr,create')->name('surat');
+
+            // Catat hasil sekaligus untuk calon siswa yang dicentang. Harus di atas {lead}.
+            Route::post('massal', 'storeMassal')->middleware('permission:hr,create')->name('store-massal');
 
             // {lead}: psikotes dicatat terhadap calon siswa, bukan terhadap
             // baris psikotes, karena satu lead bisa dipsikotes lebih dari sekali.
@@ -411,7 +419,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Surat Biaya: Finance menerbitkan, Marketing menyampaikan
         Route::prefix('surat-biaya')->name('surat-biaya.')->controller(SuratBiayaController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:finance-surat-biaya,view')->name('index');
-            Route::post('/', 'store')->middleware('permission:finance-surat-biaya,create')->name('store');
             Route::put('{suratBiaya}', 'update')->middleware('permission:finance-surat-biaya,update')->name('update');
             Route::patch('{suratBiaya}/terbitkan', 'terbitkan')->middleware('permission:finance-surat-biaya,approve')->name('terbitkan');
             Route::delete('{suratBiaya}', 'destroy')->middleware('permission:finance-surat-biaya,delete')->name('destroy');
@@ -510,6 +517,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         // ----- Administrasi -----------------------------------------------
     Route::prefix('administrasi')->name('administrasi.')->group(function () {
 
+        Route::get('dashboard', \App\Http\Controllers\Administrasi\DashboardController::class)->middleware('permission:administrasi-dashboard,view')->name('dashboard');
+
         // Kelengkapan data siswa
         Route::prefix('kelengkapan')->name('kelengkapan.')->controller(KelengkapanController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:administrasi,view')->name('index');
@@ -586,9 +595,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             });
             // Bukti pendukung, satu berkas per indikator
             Route::prefix('bukti')->name('bukti.')->controller(BuktiKpiController::class)->group(function () {
-                Route::get('{skor}', 'show')->middleware('permission:kpi-saya,view')->name('show');
+                Route::get('{skor}', 'show')->middleware('permission:kpi-saya|kpi-resume,view')->name('show');
                 Route::post('{skor}', 'store')->middleware('permission:kpi-saya,update')->name('store');
-                Route::patch('{skor}/nilai', 'nilai')->middleware('permission:kpi-saya,update')->name('nilai');
+                // Menilai bukti: atasan/pimpinan, termasuk Direktur & Manajer lewat Resume KPI.
+                Route::patch('{skor}/nilai', 'nilai')->middleware('permission:kpi-saya|kpi-resume,view')->name('nilai');
                 Route::delete('{skor}', 'destroy')->middleware('permission:kpi-saya,update')->name('destroy');
             });
 
@@ -601,18 +611,24 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::delete('{indikator}', 'destroy')->middleware('permission:kpi-indikator,delete')->name('destroy');
             });
 
-            // Buat dan pantau evaluasi, HR dan Superadmin
+            // Buat dan pantau evaluasi: hak akses menu Evaluasi KPI (kpi-evaluasi)
             Route::prefix('evaluasi')->name('evaluasi.')->controller(EvaluasiController::class)->group(function () {
-                Route::get('/', 'index')->middleware('permission:kpi-indikator,view')->name('index');
-                Route::post('/', 'store')->middleware('permission:kpi-indikator,create')->name('store');
-                Route::patch('{evaluasi}/batas-mandiri', 'ubahBatasMandiri')->middleware('permission:kpi-indikator,update')->name('batas-mandiri');
-                Route::delete('{evaluasi}', 'destroy')->middleware('permission:kpi-indikator,delete')->name('destroy');
+                Route::get('/', 'index')->middleware('permission:kpi-evaluasi,view')->name('index');
+                Route::post('/', 'store')->middleware('permission:kpi-evaluasi,create')->name('store');
+                Route::patch('{evaluasi}/batas-mandiri', 'ubahBatasMandiri')->middleware('permission:kpi-evaluasi,update')->name('batas-mandiri');
+                Route::delete('{evaluasi}', 'destroy')->middleware('permission:kpi-evaluasi,delete')->name('destroy');
             });
 
             // Rekap nilai seluruh karyawan, hanya baca
                 Route::get('resume', ResumeController::class)
                     ->middleware('permission:kpi-resume,view')
                     ->name('resume.index');
+
+                // Direktur & Manajer menilai KPI staf dari Resume KPI. Kewenangan per
+                // tahap (atasan tercatat / pimpinan) tetap dicek di controller.
+                Route::put('resume/{evaluasi}/skor', [KpiSayaController::class, 'simpanSkor'])
+                    ->middleware('permission:kpi-resume,view')
+                    ->name('resume.skor');
                 });
 
             // ----- Suggestion System / Kaizen (lintas divisi) -----------------

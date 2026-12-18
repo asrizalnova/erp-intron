@@ -1,3 +1,55 @@
+@php
+    use App\Models\Lead;
+    use App\Services\PembayaranService;
+    use App\Support\PembayaranOption;
+    use App\Support\Terbilang;
+
+    $angka = fn ($n) => number_format((float) $n, 0, ',', '.').',-';
+    $rp = fn ($n) => 'Rp '.$angka($n);
+
+    $tahap = $surat->rincian();
+    $total = (float) ($surat->total_biaya ?: array_sum(array_column($tahap, 'jumlah')));
+
+    // Surat lama (impor portal lama) hanya menyimpan total tanpa rincian.
+    // Rinciannya disusun dari Setelan Biaya saat ini dengan total surat itu,
+    // supaya surat tidak tampil kosong. Surat terbit lain tetap memakai
+    // rincian yang dibekukan saat terbit.
+    if ($tahap === [] && $total > 0) {
+        $tahap = app(PembayaranService::class)->tangga((new Lead)->forceFill([
+            'skema_pembayaran' => $surat->skema_pembayaran ?: 'Skema 1',
+            'biaya_pelatihan' => $total,
+        ]));
+    }
+
+    // Di surat, Tanda Jadi + Uang Seragam ditampilkan sebagai satu baris
+    // "DP Pendaftaran"; tahap lain apa adanya. Tagihan di sistem tetap per tahap.
+    $dp = 'DP Pendaftaran';
+    $rincian = [];
+    foreach ($tahap as $b) {
+        $jenis = in_array($b['jenis'], [PembayaranOption::TANDA_JADI, PembayaranOption::UANG_SERAGAM], true) ? $dp : $b['jenis'];
+        $rincian[$jenis] = ['jenis' => $jenis, 'jumlah' => ($rincian[$jenis]['jumlah'] ?? 0) + $b['jumlah']];
+    }
+    $rincian = array_values(array_filter($rincian, fn ($b) => $b['jumlah'] > 0));
+
+    // Kalimat ketentuan per komponen biaya, mengikuti template surat resmi.
+    $ketentuan = function (array $b) use ($rp, $dp): string {
+        $nilai = '<b>'.$rp($b['jumlah']).'</b> ('.e(Terbilang::rupiah($b['jumlah'])).')';
+        $jenis = '<b>'.e($b['jenis']).'</b>';
+
+        return match ($b['jenis']) {
+            $dp => "{$jenis} sebesar {$nilai} dibayarkan sebagai tanda konfirmasi keikutsertaan calon siswa dalam program pelatihan.",
+            PembayaranOption::HARI_ORIENTASI => "Pada saat {$jenis}, calon siswa wajib melakukan pembayaran sebesar {$nilai}.",
+            PembayaranOption::SISA_BIAYA_PELATIHAN => "Sisa biaya sebesar {$nilai} dapat dibayarkan secara <b>cicilan selama masa pelatihan</b>, sesuai dengan jadwal dan ketentuan pembayaran yang ditetapkan oleh LPK Intron Global Academy.",
+            PembayaranOption::BIAYA_KEBERANGKATAN => "{$jenis} sebesar {$nilai} dibayarkan sebelum keberangkatan, sesuai dengan jadwal yang ditetapkan oleh LPK Intron Global Academy.",
+            default => "{$jenis} sebesar {$nilai} dibayarkan sesuai dengan jadwal dan ketentuan pembayaran yang ditetapkan oleh LPK Intron Global Academy.",
+        };
+    };
+
+    $butir = $rincian;
+    if ($surat->batas_bayar) {
+        $butir[] = ['teks' => 'Pembayaran tahap pertama paling lambat <b>'.e($surat->batas_bayar->translatedFormat('d F Y')).'</b>.'];
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -5,173 +57,219 @@
     <title>Surat Biaya {{ $surat->nomor_surat }} - {{ $surat->nama_calon }}</title>
 
     <style>
-        @page { margin: 2cm 2cm 2cm 2.5cm; }
+        @page { margin: 1.6cm 2cm 2.2cm 2cm; }
 
         body {
-            font-family: "DejaVu Sans", Arial, sans-serif;
-            font-size: 11pt;
-            line-height: 1.6;
-            color: #111;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 11.5pt;
+            line-height: 1.3;
+            color: #000;
             margin: 0;
         }
 
-        .kop { margin: 0 0 18px; text-align: center; }
-        .kop img { width: 100%; }
+        /* Kaki halaman di setiap lembar. */
+        .kaki { position: fixed; bottom: -1.4cm; left: 0; font-size: 8pt; font-weight: bold; }
 
-        .meta { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
-        .meta td { vertical-align: top; font-size: 10pt; padding: 1px 0; }
-        .meta .label { width: 70px; }
-        .meta .pemisah { width: 10px; }
-        .meta .kanan { text-align: right; }
+        .kop { margin: 0 0 14px; text-align: center; }
+        .kop img { width: 100%; }
 
         h1.judul {
             font-size: 12pt;
             text-align: center;
             text-transform: uppercase;
             text-decoration: underline;
-            margin: 20px 0 18px;
+            line-height: 1.3;
+            margin: 6px 0 16px;
         }
 
-        .tujuan { margin-bottom: 14px; font-size: 10.5pt; }
-        .tujuan .nama { font-weight: bold; }
+        p { margin: 0; text-align: justify; }
+        .jarak { margin-bottom: 8px; }
 
-        p { margin: 0 0 11px; text-align: justify; }
+        /* Tabel label : isi (Nomor, rekening). Titik dua sejajar dalam kolom sendiri. */
+        table.kv { border-collapse: collapse; }
+        table.kv td { padding: 0; vertical-align: top; }
+        table.kv td.l { width: 105px; white-space: nowrap; }
+        table.kv td.t { width: 12px; }
 
-        table.rincian { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 10.5pt; }
-        table.rincian th,
-        table.rincian td { border: 1px solid #999; padding: 6px 9px; }
-        table.rincian th { background: #f0f0f0; text-align: left; font-weight: bold; }
-        table.rincian td.no { width: 32px; text-align: center; }
-        table.rincian td.angka { width: 160px; text-align: right; white-space: nowrap; }
-        table.rincian tr.total td { font-weight: bold; background: #f7f7f7; }
+        /* Bagian bernomor: angka menggantung di kolom kiri, isi rata di kolom kanan. */
+        table.bagian { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        table.bagian > tbody > tr > td { padding: 0; vertical-align: top; }
+        table.bagian > tbody > tr > td.no, table.bagian > tr > td.no { width: 24px; font-weight: bold; }
+        .judul-bagian { font-weight: bold; margin-bottom: 3px; }
 
-        .rekening { border: 1px solid #999; padding: 9px 12px; margin: 0 0 14px; font-size: 10.5pt; }
-        .rekening .baris { padding: 1px 0; }
-        .rekening .k { display: inline-block; width: 140px; }
+        /* Butir a, b, c dengan huruf menggantung. */
+        table.butir { width: 100%; border-collapse: collapse; }
+        table.butir td { padding: 0 0 3px; vertical-align: top; text-align: justify; }
+        table.butir td.no { width: 20px; text-align: left; font-weight: normal; }
 
-        .catatan { font-size: 10pt; border-left: 3px solid #999; padding: 2px 0 2px 10px; margin-bottom: 14px; }
+        /* Rincian biaya. */
+        table.rincian { width: 100%; border-collapse: collapse; margin: 6px 0 4px; page-break-inside: avoid; }
+        table.rincian th {
+            background: #2b2d33;
+            color: #fff;
+            font-weight: bold;
+            padding: 6px 10px;
+            border: 1px solid #2b2d33;
+        }
+        table.rincian td { border: 1px solid #9a9a9a; padding: 5px 10px; }
+        table.rincian tbody tr:nth-child(even) td { background: #f6f6f6; }
+        table.rincian th.uang, table.rincian td.uang { width: 38%; }
+        table.rincian td.uang { white-space: nowrap; }
+        table.rincian td .rp { float: left; }
+        table.rincian td .nilai { float: right; }
+        table.rincian tr.total td { font-weight: bold; background: #ececec; border-top: 1.5px solid #2b2d33; }
 
-        table.ttd { width: 100%; border-collapse: collapse; margin-top: 26px; }
-        table.ttd td { vertical-align: top; font-size: 10.5pt; }
-        .ttd .ruang { height: 62px; }
+        table.rekening { margin: 4px 0 4px 24px; page-break-inside: avoid; }
+
+        table.ttd { width: 100%; border-collapse: collapse; margin-top: 18px; }
+        table.ttd td { vertical-align: top; text-align: right; }
+        .ttd .ruang { height: 78px; }
         .ttd .nama { font-weight: bold; text-decoration: underline; }
 
-        .tembusan { margin-top: 26px; font-size: 9pt; color: #555; }
-
+        .tembusan { margin-top: 24px; font-size: 10pt; }
     </style>
 </head>
 <body>
 
+<div class="kaki">LPK INTRON GLOBAL ACADEMY - Surat Pemberitahuan</div>
+
 <div class="kop"><img src="{{ $kop }}" alt="PT Intron Global Indonesia"></div>
 
-<table class="meta">
+<h1 class="judul">Surat Pemberitahuan Biaya Pendaftaran<br>dan Ketentuan Pembayaran Pelatihan</h1>
+
+<table class="kv" style="margin-bottom: 16px;">
+    <tr><td class="l">Nomor</td><td class="t">:</td><td>{{ $surat->nomor_surat }}</td></tr>
+    <tr><td class="l">Lampiran</td><td class="t">:</td><td>1 (satu) berkas</td></tr>
+    <tr><td class="l">Perihal</td><td class="t">:</td><td>Biaya Pendaftaran Dan Ketentuan Pembayaran Pelatihan</td></tr>
+</table>
+
+<p>Kepada Yth.</p>
+@if ($surat->nama_calon)
+    <p>{{ $surat->nama_calon }}</p>
+@endif
+<p>Calon Siswa LPK Intron Global Academy</p>
+<p class="jarak">Di Tempat</p>
+<p>Dengan hormat,</p>
+<p>
+    Sehubungan dengan proses pendaftaran dan persiapan mengikuti program pelatihan di LPK Intron Global
+    Academy, bersama ini kami menyampaikan ketentuan pembayaran biaya pelatihan sebagai berikut:
+</p>
+
+{{-- 1. Total Biaya Pelatihan --}}
+<table class="bagian">
     <tr>
-        <td class="label">Nomor</td>
-        <td class="pemisah">:</td>
-        <td>{{ $surat->nomor_surat }}</td>
-        <td class="kanan">
-            {{ $surat->tanggal_surat?->translatedFormat('d F Y') }}
+        <td class="no">1.</td>
+        <td>
+            <div class="judul-bagian">Total Biaya Pelatihan</div>
+            <p>
+                Total keseluruhan biaya program pelatihan adalah sebesar
+                <b>{{ $rp($total) }} ({{ Terbilang::rupiah($total) }})</b>.
+                Pembayaran biaya pelatihan dilakukan secara bertahap dengan rincian sebagai berikut:
+            </p>
+
+            <table class="rincian">
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">Tahapan Pembayaran</th>
+                        <th class="uang" style="text-align: right;">Jumlah</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($rincian as $b)
+                        <tr>
+                            <td>{{ $b['jenis'] }}</td>
+                            <td class="uang"><span class="rp">Rp</span><span class="nilai">{{ $angka($b['jumlah']) }}</span></td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td>Rincian biaya belum tersedia</td>
+                            <td class="uang" style="text-align: right;">-</td>
+                        </tr>
+                    @endforelse
+                    <tr class="total">
+                        <td>Total</td>
+                        <td class="uang"><span class="rp">Rp</span><span class="nilai">{{ $angka($total) }}</span></td>
+                    </tr>
+                </tbody>
+            </table>
         </td>
     </tr>
+</table>
+
+{{-- 2. Ketentuan Pembayaran --}}
+<table class="bagian">
     <tr>
-        <td class="label">Hal</td>
-        <td class="pemisah">:</td>
-        <td colspan="2">Pemberitahuan Biaya Program Pelatihan</td>
+        <td class="no">2.</td>
+        <td>
+            <div class="judul-bagian">Ketentuan Pembayaran</div>
+            @if ($butir === [])
+                <p>Ketentuan pembayaran akan disampaikan kemudian oleh bagian Keuangan.</p>
+            @else
+                <table class="butir">
+                    @foreach ($butir as $i => $b)
+                        <tr>
+                            <td class="no">{{ chr(97 + $i) }}.</td>
+                            <td>{!! $b['teks'] ?? $ketentuan($b) !!}</td>
+                        </tr>
+                    @endforeach
+                </table>
+            @endif
+        </td>
     </tr>
 </table>
 
-<h1 class="judul">Surat Pemberitahuan Biaya Pelatihan</h1>
-
-<div class="tujuan">
-    Kepada<br>
-    <span class="nama">{{ $surat->nama_calon }}</span><br>
-    @if ($surat->batch)
-        Batch {{ $surat->batch }}<br>
-    @endif
-    Calon Peserta Program Tokutei Ginou
-</div>
-
-<p>Dengan hormat,</p>
-
-<p>
-    Sehubungan dengan diterimanya Saudara/i sebagai calon peserta program pelatihan kerja ke Jepang
-    (Tokutei Ginou) di LPK Intron Global Academy, dengan ini kami sampaikan rincian biaya yang menjadi
-    tanggungan peserta
-    @if ($surat->skema_pembayaran)
-        berdasarkan <strong>{{ $surat->skema_pembayaran }}</strong>
-    @endif
-    sebagai berikut.
-</p>
-
-<table class="rincian">
-    <thead>
-        <tr>
-            <th class="no">No</th>
-            <th>Komponen Biaya</th>
-            <th class="angka">Jumlah</th>
-        </tr>
-    </thead>
-    <tbody>
-        @forelse ($surat->rincian() as $i => $baris)
-            <tr>
-                <td class="no">{{ $i + 1 }}</td>
-                <td>{{ $baris['jenis'] }}</td>
-                <td class="angka">Rp {{ number_format($baris['jumlah'], 0, ',', '.') }}</td>
-            </tr>
-        @empty
-            <tr>
-                <td class="no">-</td>
-                <td>Rincian biaya belum tersedia</td>
-                <td class="angka">-</td>
-            </tr>
-        @endforelse
-
-        <tr class="total">
-            <td class="no"></td>
-            <td>Total</td>
-            <td class="angka">Rp {{ number_format((float) $surat->total_biaya, 0, ',', '.') }}</td>
-        </tr>
-    </tbody>
+{{-- 3. Metode Pembayaran --}}
+<table class="bagian">
+    <tr>
+        <td class="no">3.</td>
+        <td>
+            <div class="judul-bagian">Metode Pembayaran</div>
+            <p>Pembayaran biaya pendaftaran dan biaya pelatihan dapat dilakukan melalui transfer ke rekening resmi berikut:</p>
+            <table class="kv rekening">
+                <tr><td class="l">Nama Rekening</td><td class="t">:</td><td>{{ $surat->nama_rekening }}</td></tr>
+                <tr><td class="l">Bank</td><td class="t">:</td><td>{{ $surat->bank }}</td></tr>
+                <tr><td class="l">No. Rekening</td><td class="t">:</td><td>{{ $surat->nomor_rekening }}</td></tr>
+            </table>
+            <p>
+                Calon siswa wajib memastikan pembayaran ditransfer ke rekening resmi tersebut dan menyimpan bukti
+                transfer sebagai bukti pembayaran.
+            </p>
+            @if ($surat->catatan)
+                <p style="margin-top: 4px;">{!! nl2br(e($surat->catatan)) !!}</p>
+            @endif
+        </td>
+    </tr>
 </table>
 
-<p>
-    Pembayaran dilakukan secara bertahap sesuai urutan komponen di atas, dan ditransfer ke rekening resmi
-    perusahaan berikut.
+{{-- 4. Ketentuan Pengembalian Dana --}}
+<table class="bagian">
+    <tr>
+        <td class="no">4.</td>
+        <td>
+            <div class="judul-bagian">Ketentuan Pengembalian Dana</div>
+            <p>
+                Dengan melakukan pembayaran DP dan/atau pembayaran biaya pelatihan, calon siswa dianggap telah
+                memahami dan menyetujui ketentuan pembayaran yang berlaku.
+                <b>Seluruh biaya yang telah dibayarkan kepada LPK Intron Global Academy tidak dapat dikembalikan
+                (non-refundable)</b>, baik karena pembatalan keikutsertaan oleh calon siswa maupun alasan lainnya,
+                sesuai dengan ketentuan program yang berlaku.
+            </p>
+        </td>
+    </tr>
+</table>
+
+<p style="margin-top: 10px;">
+    Demikian surat pemberitahuan ini disampaikan agar dapat menjadi perhatian dan dipahami dengan baik oleh
+    seluruh calon siswa. Dengan melakukan pembayaran, calon siswa dianggap telah membaca, memahami, dan
+    menyetujui ketentuan yang tercantum dalam surat ini.
 </p>
-
-<div class="rekening">
-    <div class="baris"><span class="k">Bank</span>: {{ $surat->bank }}</div>
-    <div class="baris"><span class="k">Nomor Rekening</span>: {{ $surat->nomor_rekening }}</div>
-    <div class="baris"><span class="k">Atas Nama</span>: {{ $surat->nama_rekening }}</div>
-</div>
-
-@if ($surat->batas_bayar)
-    <p>
-        Pembayaran tahap pertama kami harapkan dapat diselesaikan paling lambat
-        <strong>{{ $surat->batas_bayar->translatedFormat('d F Y') }}</strong>.
-    </p>
-@endif
-
-<p>
-    Bukti transfer mohon disampaikan kepada staf Marketing kami untuk diverifikasi bagian Keuangan.
-    Pembayaran dinyatakan sah setelah terverifikasi, dan hanya transfer ke rekening resmi di atas yang
-    kami akui. Kami tidak pernah meminta pembayaran ke rekening pribadi atas nama siapa pun.
-</p>
-
-@if ($surat->catatan)
-    <div class="catatan">{!! nl2br(e($surat->catatan)) !!}</div>
-@endif
-
-<p>
-    Demikian surat ini kami sampaikan. Atas perhatian dan kerja sama Saudara/i, kami ucapkan terima kasih.
-</p>
+<p>Atas perhatian dan kerja samanya, kami ucapkan terima kasih.</p>
 
 <table class="ttd">
     <tr>
-        <td style="width: 55%;">&nbsp;</td>
         <td>
-            Hormat kami,<br>
-            PT Intron Global Indonesia
+            Surabaya, {{ $surat->tanggal_surat?->translatedFormat('j F Y') }}<br>
+            LPK Intron Global Academy
             <div class="ruang">&nbsp;</div>
             <div class="nama">{{ $surat->penandatangan_nama }}</div>
             <div>{{ $surat->penandatangan_jabatan }}</div>
@@ -180,9 +278,7 @@
 </table>
 
 @if ($surat->tembusan)
-    <div class="tembusan">
-        Tembusan: {{ $surat->tembusan }}
-    </div>
+    <div class="tembusan">Tembusan: {{ $surat->tembusan }}</div>
 @endif
 
 </body>

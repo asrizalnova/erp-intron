@@ -238,8 +238,8 @@
             <InputGroup label="Tanggal Perolehan" error={errors.tanggal_perolehan} required>
                 <TextInput type="date" value={form.tanggal_perolehan} oninput={(v) => (form.tanggal_perolehan = v)} invalid={Boolean(errors.tanggal_perolehan)} />
             </InputGroup>
-            <InputGroup label="Harga Perolehan (Rp)" error={errors.harga_perolehan} hint={form.harga_perolehan ? rupiah(form.harga_perolehan) : null} required>
-                <TextInput type="number" value={form.harga_perolehan} oninput={(v) => (form.harga_perolehan = v)} invalid={Boolean(errors.harga_perolehan)} />
+            <InputGroup label="Harga Perolehan (Rp)" error={errors.harga_perolehan} required>
+                <TextInput type="rupiah" value={form.harga_perolehan} oninput={(v) => (form.harga_perolehan = v)} invalid={Boolean(errors.harga_perolehan)} />
             </InputGroup>
             <InputGroup label="Umur Ekonomis (bulan)" error={errors.umur_ekonomis_bulan} hint={form.umur_ekonomis_bulan ? umurLabel(Number(form.umur_ekonomis_bulan)) : null} required>
                 <TextInput type="number" value={form.umur_ekonomis_bulan} oninput={(v) => (form.umur_ekonomis_bulan = v)} invalid={Boolean(errors.umur_ekonomis_bulan)} />

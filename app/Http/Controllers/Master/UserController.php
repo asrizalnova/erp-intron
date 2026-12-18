@@ -63,7 +63,7 @@ class UserController extends Controller
 
     public function store(UserRequest $request): RedirectResponse
     {
-        $data = $this->selaraskanJabatan($request->validated());
+        $data = $this->hanyaSuperadminTanpaKpi($request, $this->selaraskanJabatan($request->validated()));
 
         $this->guardSuperadminRole($request, (int) $data['role_id']);
 
@@ -74,11 +74,26 @@ class UserController extends Controller
         return back()->with('success', __('Pengguna :name berhasil ditambahkan.', ['name' => $user->name]));
     }
 
+    /**
+     * Penanda "tidak dinilai KPI" hanya boleh diubah Superadmin.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function hanyaSuperadminTanpaKpi(UserRequest $request, array $data): array
+    {
+        if (! $request->user()->isSuperAdmin()) {
+            unset($data['tanpa_kpi']);
+        }
+
+        return $data;
+    }
+
     public function update(UserRequest $request, User $user): RedirectResponse
     {
         $this->guardManageTarget($request, $user);
 
-        $data = $this->selaraskanJabatan($request->validated());
+        $data = $this->hanyaSuperadminTanpaKpi($request, $this->selaraskanJabatan($request->validated()));
 
         $this->guardSuperadminRole($request, (int) $data['role_id']);
 

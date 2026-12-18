@@ -30,6 +30,7 @@ class LandingPageService
         'HRD' => 'hr-dashboard',
         'AKD' => 'akademik-dashboard',
         'GA' => 'ga',
+        'ADM' => 'administrasi-dashboard',
     ];
 
     public function __construct(
@@ -57,7 +58,10 @@ class LandingPageService
      */
     public function dashboardDivisi(User $user): ?string
     {
-        $slug = self::DASHBOARD_DIVISI[$user->division?->code ?? ''] ?? null;
+        // Direktur & Manajer: Dashboard Eksekutif (pemantauan semua divisi).
+        $slug = in_array($user->role?->slug, ['direktur', 'manajer'], true)
+            ? 'dashboard-eksekutif'
+            : (self::DASHBOARD_DIVISI[$user->division?->code ?? ''] ?? null);
 
         if (! $slug || ! $this->permissions->allows($user, $slug)) {
             return null;

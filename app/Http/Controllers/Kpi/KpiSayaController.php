@@ -11,6 +11,7 @@ use App\Models\KpiEvaluasi;
 use App\Models\KpiIndikator;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\KpiNotifier;
 use App\Support\KpiOption;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,9 +37,22 @@ class KpiSayaController extends Controller
 {
     private const MODULE = 'kpi-saya';
 
-    public function __construct(private readonly ActivityLogger $logger) {}
+    public function __construct(
+        private readonly ActivityLogger $logger,
+        private readonly KpiNotifier $notifier,
+    ) {}
 
     public function index(Request $request): Response
+    {
+        return Inertia::render('Kpi/Saya/Index', $this->data($request));
+    }
+
+    /**
+     * Isi halaman KPI Saya. Dipakai juga tab "Penilaian" di Resume KPI pimpinan.
+     *
+     * @return array<string, mixed>
+     */
+    public function data(Request $request): array
     {
         $user = $request->user();
         $username = $user->username;
@@ -49,15 +63,15 @@ class KpiSayaController extends Controller
             ->get()
             ->map(fn (KpiEvaluasi $e): array => KpiEvaluasiResource::make($e)->resolve());
 
-        return Inertia::render('Kpi/Saya/Index', [
+        return [
             'evaluasiSaya' => $muat(KpiEvaluasi::query()->milik($username)),
-            'perluDinilaiAtasan' => $muat(KpiEvaluasi::query()->menungguAtasan($username)),
+            'perluDinilaiAtasan' => $muat(KpiEvaluasi::query()->tampil()->menungguAtasan($username)),
 
             // Tahap pimpinan tidak punya kolom penunjuk siapa orangnya:
             // wewenangnya melekat pada Superadmin dan role yang diberi aksi
             // "approve" di menu KPI Saya (mis. Direktur).
             'perluDinilaiPimpinan' => $user->bolehNilaiPimpinanKpi()
-                ? $muat(KpiEvaluasi::query()->menungguPimpinan())
+                ? $muat(KpiEvaluasi::query()->tampil()->menungguPimpinan())
                 : [],
 
             'timSaya' => $this->timSaya($user),
@@ -71,7 +85,7 @@ class KpiSayaController extends Controller
                 'bobot_teknis' => KpiOption::BOBOT_TEKNIS_TOTAL,
                 'bobot_personaliti' => KpiOption::BOBOT_PERSONALITI_TOTAL,
             ],
-        ]);
+        ];
     }
 
     /**
@@ -90,6 +104,7 @@ class KpiSayaController extends Controller
             ->with('jabatan:id,nama')
             ->where('atasan_id', $user->id)
             ->where('is_active', true)
+            ->where('tanpa_kpi', false)
             ->orderBy('name')
             ->get();
 
@@ -136,6 +151,7 @@ class KpiSayaController extends Controller
                 'status' => $status,
                 'tindakan' => $tindakan,
                 'giliran_saya' => $giliranSaya,
+                'evaluasi_id' => $ev?->id,
             ];
         })->all();
     }
@@ -224,6 +240,15 @@ class KpiSayaController extends Controller
             ]);
         });
 
+        // Email ke penilai tahap berikutnya, atau ke staf kalau sudah selesai.
+        $evaluasi->refresh();
+        match ($tahap) {
+            KpiOption::MENUNGGU_MANDIRI => $this->notifier->mandiriSelesai($evaluasi),
+            KpiOption::MENUNGGU_ATASAN => $this->notifier->atasanSelesai($evaluasi),
+            KpiOption::MENUNGGU_PIMPINAN => $this->notifier->selesai($evaluasi),
+            default => null,
+        };
+
         $this->logger->log(
             'updated',
             "Mengisi tahap {$tahap} KPI {$evaluasi->nama_karyawan} periode {$evaluasi->periode}",
@@ -260,7 +285,7 @@ class KpiSayaController extends Controller
         return match ($evaluasi->status) {
             KpiOption::MENUNGGU_MANDIRI => __('Tahap Evaluasi Mandiri hanya bisa diisi oleh karyawan yang dinilai.'),
             KpiOption::MENUNGGU_ATASAN => __('Tahap Evaluasi Atasan hanya bisa diisi oleh atasan yang tercatat pada evaluasi ini.'),
-            KpiOption::MENUNGGU_PIMPINAN => __('Tahap Evaluasi Pimpinan hanya bisa diisi oleh pimpinan (Superadmin atau role dengan izin Approve di KPI Saya).'),
+            KpiOption::MENUNGGU_PIMPINAN => __('Tahap Evaluasi Pimpinan hanya bisa diisi oleh pimpinan (Superadmin atau role dengan izin Approve di KPI Saya / Resume KPI).'),
             default => __('Evaluasi ini sudah selesai.'),
         };
     }

@@ -29,6 +29,7 @@ class SuratHasilPsikotes extends Model
     ];
 
     protected $casts = [
+        'lead_ids' => 'array',
         'tanggal_psikotes' => 'date',
         'jumlah_lulus' => 'integer',
         'tanggal_surat' => 'date',
@@ -37,5 +38,11 @@ class SuratHasilPsikotes extends Model
     public function surat_biaya(): HasMany
     {
         return $this->hasMany(SuratBiaya::class, 'surat_hasil_psikotes_id');
+    }
+
+    /** @return array<int, string> nama siswa di pengumuman ini, urut abjad */
+    public function namaPeserta(): array
+    {
+        return Lead::query()->whereIn('id', (array) $this->lead_ids)->orderBy('nama_calon')->pluck('nama_calon')->all();
     }
 }

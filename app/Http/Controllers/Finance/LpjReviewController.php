@@ -10,6 +10,7 @@ use App\Http\Requests\Finance\LpjKeputusanRequest;
 use App\Http\Resources\LpjResource;
 use App\Models\LpjLaporan;
 use App\Services\ActivityLogger;
+use App\Services\RfaNotifier;
 use App\Support\Excel;
 use App\Support\LampiranPdf;
 use App\Support\LpjOption;
@@ -39,7 +40,10 @@ class LpjReviewController extends Controller
 
     private const MODULE = 'lpj-review';
 
-    public function __construct(private readonly ActivityLogger $logger) {}
+    public function __construct(
+        private readonly ActivityLogger $logger,
+        private readonly RfaNotifier $notifier,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -163,21 +167,41 @@ class LpjReviewController extends Controller
      */
     public function pdf(Request $request, LpjLaporan $lpj): HttpResponse
     {
+        $pdf = $this->susunPdf($lpj, $request->user()->name);
+
+        $nomor = $lpj->rfa?->form_no ?: 'LPJ-'.$lpj->id;
+        $this->logger->log('exported', "Ekspor PDF LPJ {$nomor}", self::MODULE, $lpj);
+
+        return $this->unduhPdf($pdf, $this->namaPdf($lpj));
+    }
+
+    /**
+     * PDF detail LPJ beserta bukti-buktinya. Dipakai tombol Ekspor PDF dan
+     * lampiran email ke Direktur saat LPJ disetujui.
+     */
+    private function susunPdf(LpjLaporan $lpj, string $namaPencetak): string
+    {
         $lpj->load(['item' => fn ($q) => $q->orderBy('id'), 'rfa.item']);
+        $tanggal = now()->locale('id')->translatedFormat('d F Y');
 
         $pdf = app('dompdf.wrapper')->loadView('laporan.lpj-detail', [
             'kop' => $this->kopSurat(),
             'l' => $lpj,
             'ringkas' => $this->ringkasan($lpj),
-            ...$this->pencetak($request),
+            'pencetak' => $namaPencetak,
+            'tanggalCetak' => $tanggal,
         ])->setPaper('a4')->output();
 
-        $pdf = $this->gabungLampiran($pdf, $this->lampiran($lpj)->all(), 'Detail LPJ', $request);
+        $lampiran = $this->lampiran($lpj)->all();
 
-        $nomor = $lpj->rfa?->form_no ?: 'LPJ-'.$lpj->id;
-        $this->logger->log('exported', "Ekspor PDF LPJ {$nomor}", self::MODULE, $lpj);
+        return $lampiran === []
+            ? $pdf
+            : LampiranPdf::gabung($pdf, $lampiran, "LPK INTRON GLOBAL ACADEMY - Detail LPJ    |    Dicetak {$tanggal} oleh {$namaPencetak}");
+    }
 
-        return $this->unduhPdf($pdf, 'LPJ_'.preg_replace('/[^A-Za-z0-9_-]+/', '-', $nomor).'.pdf');
+    private function namaPdf(LpjLaporan $lpj): string
+    {
+        return 'LPJ_'.preg_replace('/[^A-Za-z0-9_-]+/', '-', $lpj->rfa?->form_no ?: 'LPJ-'.$lpj->id).'.pdf';
     }
 
     /** @param  array<string, string>  $filters */
@@ -263,6 +287,9 @@ class LpjReviewController extends Controller
             // string kosong, bukan null.
             'catatan_finance' => $request->validated('catatan') ?? '',
         ]);
+
+        $pencetak = $request->user()->name;
+        $this->notifier->lpjDisetujui($lpj, fn (): array => [$this->namaPdf($lpj) => $this->susunPdf($lpj, $pencetak)]);
 
         $this->logger->log('approved', "ACC LPJ #{$lpj->id} ({$lpj->nama_pelapor})", self::MODULE, $lpj);
 

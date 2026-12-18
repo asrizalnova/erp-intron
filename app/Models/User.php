@@ -22,6 +22,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'username',
+        'email',
         'employee_number',
         'password',
         'phone',
@@ -32,6 +33,7 @@ class User extends Authenticatable
         'role_id',
         'division_id',
         'is_active',
+        'tanpa_kpi',
         'joined_at',
     ];
 
@@ -45,6 +47,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'tanpa_kpi' => 'boolean',
             'joined_at' => 'date',
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
@@ -96,13 +99,14 @@ class User extends Authenticatable
     /**
      * Boleh mengisi tahap Evaluasi Pimpinan KPI?
      *
-     * Superadmin, atau role yang diberi aksi "approve" pada menu KPI Saya
+     * Superadmin, atau role yang diberi aksi "approve" pada menu KPI Saya atau Resume KPI
      * (mis. Direktur). Diatur lewat halaman Hak Akses Role.
      */
     public function bolehNilaiPimpinanKpi(): bool
     {
         return $this->isSuperAdmin()
-            || app(\App\Services\PermissionService::class)->allows($this, 'kpi-saya', 'approve');
+            || app(\App\Services\PermissionService::class)->allows($this, 'kpi-saya', 'approve')
+            || app(\App\Services\PermissionService::class)->allows($this, 'kpi-resume', 'approve');
     }
 
     public function initials(): string

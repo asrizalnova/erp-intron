@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Dipakai sebagai: ->middleware('permission:{slug-menu},{aksi}')
  * Contoh: ->middleware('permission:master-users,create')
+ * Beberapa menu (cukup salah satu): ->middleware('permission:kpi-saya|kpi-resume,view')
  */
 class CheckMenuPermission
 {
@@ -18,8 +19,11 @@ class CheckMenuPermission
 
     public function handle(Request $request, Closure $next, string $menu, string $action = PermissionAction::VIEW): Response
     {
+        $boleh = collect(explode('|', $menu))
+            ->contains(fn (string $slug): bool => $this->permissions->allows($request->user(), trim($slug), $action));
+
         abort_unless(
-            $this->permissions->allows($request->user(), $menu, $action),
+            $boleh,
             403,
             __('Anda tidak memiliki hak akses untuk tindakan ini.'),
         );

@@ -82,7 +82,7 @@
                     <tr class="transition hover:bg-slate-50/60">
                         <td class="px-4 py-3">
                             <p class="font-medium text-slate-800">{t(s.nama)}</p>
-                            {#if s.inti}<p class="text-xs text-slate-400">{t('Biaya inti')}</p>{/if}
+                            {#if s.inti}<p class="text-xs text-slate-400">{t(s.keterangan ?? 'Biaya inti')}</p>{/if}
                         </td>
                         {#each s.harga as h, i (i)}
                             <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -124,7 +124,7 @@
 </div>
 
 <p class="mt-4 text-xs text-slate-500">
-    {t('Harga bisa berbeda per skema; skema yang dikosongkan tidak ditagih biaya itu. Urutan tagihan: Tanda Jadi, Uang Seragam, Sisa Biaya Pelatihan (biaya pelatihan siswa dikurangi Tanda Jadi dan Uang Seragam, hanya Skema 1 dan 2), biaya tambahan, lalu Biaya Keberangkatan. Surat biaya yang sudah terbit tidak ikut berubah.')}
+    {t('Harga bisa berbeda per skema; skema yang dikosongkan tidak ditagih biaya itu. Urutan tagihan: Tanda Jadi, Uang Seragam, Pembayaran Hari Orientasi, Sisa Biaya Pelatihan (Total Biaya Pelatihan dikurangi Tanda Jadi, Uang Seragam, dan Hari Orientasi), biaya tambahan, lalu Biaya Keberangkatan. Di surat biaya, Tanda Jadi dan Uang Seragam ditampilkan sebagai DP Pendaftaran. Surat biaya yang sudah terbit tidak ikut berubah.')}
 </p>
 
 <Modal show={Boolean(edit)} title={edit?.baru ? t('Tambah Biaya') : t('Ubah Biaya')} subtitle={edit?.inti ? t(edit.nama) : ''} maxWidth="lg" onclose={() => (edit = null)}>
@@ -139,15 +139,15 @@
             <p class="mb-1.5 text-sm font-medium text-slate-700">{t('Harga per Skema (Rp)')}</p>
             <div class="grid gap-3 sm:grid-cols-3">
                 {#each opsi.skema ?? [] as sk, i (sk)}
-                    <InputGroup label={sk} error={errors[`harga.${i}`]} hint={form.harga[i] ? rupiah(form.harga[i]) : null} required={edit?.wajib}>
-                        <TextInput type="number" value={form.harga[i]} oninput={(v) => (form.harga[i] = v)} placeholder={edit?.wajib ? null : 'Tidak berlaku'} invalid={Boolean(errors[`harga.${i}`])} />
+                    <InputGroup label={sk} error={errors[`harga.${i}`]} hint={form.harga[i] ? rupiah(form.harga[i]) : null} required={edit?.wajib && sk !== 'Skema 3'}>
+                        <TextInput type="rupiah" value={form.harga[i]} oninput={(v) => (form.harga[i] = v)} placeholder={edit?.wajib && sk !== 'Skema 3' ? null : 'Tidak berlaku'} invalid={Boolean(errors[`harga.${i}`])} />
                     </InputGroup>
                 {/each}
             </div>
             {#if errors.harga}
                 <p class="mt-1.5 text-xs font-medium text-rose-600">{errors.harga}</p>
             {:else}
-                <p class="mt-1.5 text-xs text-slate-500">{edit?.wajib ? t('Wajib diisi untuk semua skema.') : t('Kosongkan skema yang tidak dikenai biaya ini.')}</p>
+                <p class="mt-1.5 text-xs text-slate-500">{edit?.wajib ? t('Wajib diisi untuk Skema 1 dan Skema 2. Skema 3 boleh dikosongkan (tidak ditagih).') : t('Kosongkan skema yang tidak dikenai biaya ini.')}</p>
             {/if}
         </div>
     </form>

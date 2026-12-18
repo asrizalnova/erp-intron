@@ -55,6 +55,8 @@ class UserRequest extends FormRequest
             'role_id' => ['required', 'integer', Rule::exists('system_roles', 'id')->whereNull('deleted_at')],
             'division_id' => ['nullable', 'integer', Rule::exists('system_divisions', 'id')->whereNull('deleted_at')],
             'is_active' => ['required', 'boolean'],
+            // Tidak dinilai KPI: hanya Superadmin yang boleh mengubah (dicek di controller).
+            'tanpa_kpi' => ['sometimes', 'boolean'],
             'joined_at' => ['nullable', 'date'],
         ];
     }
@@ -97,6 +99,7 @@ class UserRequest extends FormRequest
     {
         $this->merge([
             'is_active' => $this->boolean('is_active'),
+            ...($this->has('tanpa_kpi') ? ['tanpa_kpi' => $this->boolean('tanpa_kpi')] : []),
         ]);
     }
 }

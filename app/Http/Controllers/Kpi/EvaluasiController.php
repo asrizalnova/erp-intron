@@ -13,6 +13,7 @@ use App\Models\KpiIndikator;
 use App\Models\KpiSkor;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\KpiNotifier;
 use App\Services\PenomoranService;
 use App\Support\KpiOption;
 use Illuminate\Http\RedirectResponse;
@@ -51,14 +52,26 @@ class EvaluasiController extends Controller
     public function __construct(
         private readonly ActivityLogger $logger,
         private readonly PenomoranService $penomoran,
+        private readonly KpiNotifier $notifier,
     ) {}
 
     public function index(Request $request): Response
+    {
+        return Inertia::render('Kpi/Evaluasi/Index', $this->data($request));
+    }
+
+    /**
+     * Isi halaman Evaluasi KPI. Dipakai juga tab "Daftar Evaluasi" di Resume KPI pimpinan.
+     *
+     * @return array<string, mixed>
+     */
+    public function data(Request $request): array
     {
         $periode = $request->string('periode')->value();
         $status = $request->string('status')->value();
 
         $evaluasi = KpiEvaluasi::query()
+            ->tampil()
             ->with(['skor' => fn ($q) => $q->orderBy('id')])
             ->when($periode, fn ($q, $v) => $q->where('periode', $v))
             ->when($status, fn ($q, $v) => $q->where('status', $v))
@@ -67,7 +80,7 @@ class EvaluasiController extends Controller
             ->withQueryString()
             ->through(fn (KpiEvaluasi $e): array => KpiEvaluasiResource::make($e)->resolve());
 
-        return Inertia::render('Kpi/Evaluasi/Index', [
+        return [
             'evaluasi' => $evaluasi,
             'filters' => ['periode' => $periode, 'status' => $status],
             'opsi' => [
@@ -77,7 +90,7 @@ class EvaluasiController extends Controller
                 'periode_terpakai' => KpiEvaluasi::query()
                     ->distinct()->orderByDesc('periode')->pluck('periode'),
             ],
-        ]);
+        ];
     }
 
     /**
@@ -151,6 +164,9 @@ class EvaluasiController extends Controller
 
             return $evaluasi;
         });
+
+        // Email ke staf: saatnya mengisi Evaluasi Mandiri, beserta tenggatnya.
+        $this->notifier->evaluasiDibuat($evaluasi);
 
         $this->logger->log(
             'created',
@@ -301,6 +317,9 @@ class EvaluasiController extends Controller
                 'jabatan' => $u->jabatan?->nama,
                 'atasan_username' => $u->atasan?->username,
                 'atasan_nama' => $u->atasan?->name,
+                // KPI-nya disembunyikan Superadmin: tidak bisa dinilai, tapi tetap
+                // boleh dipilih sebagai atasan penilai.
+                'tanpa_kpi' => (bool) $u->tanpa_kpi,
             ])
             ->all();
     }
