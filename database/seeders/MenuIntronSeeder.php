@@ -543,7 +543,7 @@ class MenuIntronSeeder extends Seeder
                 'slug' => 'laporan-bulanan',
                 'route' => 'laporan-bulanan.index',
                 'icon' => 'chartColumn',
-                'sort_order' => 3,
+                'sort_order' => 115, // bagian Lainnya, setelah To Do List
                 'description' => 'Laporan bulanan semua divisi per periode, bisa diunduh PDF.',
             ],
             [
