@@ -108,6 +108,7 @@ class RoleIntronSeeder extends Seeder
         ],
         'direktur' => [
             'dashboard-eksekutif' => ['view'],
+            'laporan-bulanan' => ['view', 'export'],
             'marketing-dashboard' => ['view'],
             'administrasi-dashboard' => ['view'],
             'finance-dashboard' => ['view'],
@@ -223,6 +224,7 @@ class RoleIntronSeeder extends Seeder
         ],
         'manajer' => [
             'dashboard-eksekutif' => ['view'],
+            'laporan-bulanan' => ['view', 'export'],
             'marketing-dashboard' => ['view'],
             'administrasi-dashboard' => ['view'],
             'kpi-grup' => ['view'],

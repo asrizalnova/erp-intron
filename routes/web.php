@@ -99,6 +99,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('permission:dashboard,view')
         ->name('dashboard');
 
+    // Laporan bulanan semua divisi per periode (+ unduh PDF).
+    Route::get('laporan-bulanan', [\App\Http\Controllers\LaporanBulananController::class, 'index'])
+        ->middleware('permission:laporan-bulanan,view')->name('laporan-bulanan.index');
+    Route::get('laporan-bulanan/pdf', [\App\Http\Controllers\LaporanBulananController::class, 'pdf'])
+        ->middleware('permission:laporan-bulanan,export')->name('laporan-bulanan.pdf');
+    Route::put('laporan-bulanan/saya', [\App\Http\Controllers\LaporanBulananController::class, 'simpan'])
+        ->middleware('permission:laporan-bulanan,update')->name('laporan-bulanan.simpan');
+
     // Dashboard Eksekutif: pemantauan semua divisi (Direktur & Manajer).
     Route::get('eksekutif/dashboard', \App\Http\Controllers\EksekutifDashboardController::class)
         ->middleware('permission:dashboard-eksekutif,view')

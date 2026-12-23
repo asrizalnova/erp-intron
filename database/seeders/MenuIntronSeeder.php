@@ -539,6 +539,14 @@ class MenuIntronSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'Laporan Bulanan',
+                'slug' => 'laporan-bulanan',
+                'route' => 'laporan-bulanan.index',
+                'icon' => 'chartColumn',
+                'sort_order' => 3,
+                'description' => 'Laporan bulanan semua divisi per periode, bisa diunduh PDF.',
+            ],
+            [
                 'name' => 'Dashboard Eksekutif',
                 'slug' => 'dashboard-eksekutif',
                 'route' => 'eksekutif.dashboard',
