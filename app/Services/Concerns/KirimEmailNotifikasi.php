@@ -40,7 +40,7 @@ trait KirimEmailNotifikasi
         $pengirim = $this->pengirim();
         $paragraf = array_values(array_filter($isi['paragraf']));
 
-        defer(function () use ($penerima, $isi, $paragraf, $pengirim): void {
+        $kirim = function () use ($penerima, $isi, $paragraf, $pengirim): void {
             // Lampiran (mis. PDF LPJ) disusun sekali untuk semua penerima, dan
             // gagal menyusunnya tidak boleh membatalkan emailnya.
             $lampiran = [];
@@ -76,7 +76,11 @@ trait KirimEmailNotifikasi
                     report($e);
                 }
             }
-        });
+        };
+
+        // Bawaan: dikirim setelah respons (cepat). Di hosting yang mematikan proses
+        // setelah respons (mis. Wasmer), set NOTIFIKASI_EMAIL_LANGSUNG=true.
+        config('notifikasi.email_langsung') ? $kirim() : defer($kirim);
     }
 
     /**
